@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(CapturePlugin.class); // 1.2: captura de movimientos de los bancos
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

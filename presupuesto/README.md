@@ -7,3 +7,10 @@ Presupuesto personal de Sebas con la misma cuenta de MRitmo (Supabase, proyecto 
 - **mritmo.com/presupuesto:** `web.yml` copia `www/` y `web/.htaccess` (CSP que permite Supabase).
 - **Dentro de Claude:** el mismo `index.html` publicado como artifact; detecta `window.claude` y usa el conector de Supabase (`execute_sql`).
 - **Datos:** tablas `fin_cfg`, `fin_tx`, `fin_fijos`, `fin_metas`, `fin_days` con RLS por `user_id` (`supabase/migrations/20261213000000_presupuesto_1_tablas.sql`). Lo que registra Claude desde un chat lleva `source = 'claude'`.
+
+## 1.2 · Captura automática (13 dic 2026)
+
+- `android/app/src/main/java/com/sebas/presupuesto/BankListener.java`: `NotificationListenerService` que lee solo las notificaciones de apps de bancos (paquete contiene `bancodebogota`, `nequi`, `binance`, `bancolombia`, `todo1`) y los SMS que mencionan un banco, si hablan de plata. Las sube a `fin_capture` con `rpc/fin_capture_add` y la llave del celular (su sha256 vive en `fin_cfg.capture_hash`), y muestra "¿Qué fue esto?". Sin red quedan en cola (máx. 200).
+- `CapturePlugin.java` (`BankCapture` en JS): estado, abrir "Acceso a notificaciones", "Permitir ajustes restringidos" (APK instalado fuera de Play) y permiso de notificaciones.
+- `www/index.html` (`parseCap`, `processCaptures`): cualquier cliente convierte cada captura en un `fin_tx` con `pending = true`, categoría sugerida (reglas aprendidas en `fin_cfg.rules`, luego palabras clave) y USDT→COP con `open.er-api.com` (tasa guardada en `fin_cfg.rate_usd`). Descarta duplicados (mismo monto ±0,5 % en 6 min desde otra fuente). La tarjeta "Por clasificar" confirma, cambia categoría o descarta.
+- Migración: `supabase/migrations/20261213000200_presupuesto_2_captura.sql`.

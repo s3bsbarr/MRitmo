@@ -95,6 +95,22 @@ input{min-height:48px;font-size:16px;border:0;border-radius:14px;background:var(
 </style>
 <section class="scr" id="s-inicio">
   <div class="hello" id="hello"></div>
+<style>
+.pend{padding:16px 14px 10px;margin-top:10px}
+.pend h2 .cnt{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 7px;border-radius:99px;background:var(--pri);color:var(--onpri);font-size:14px;vertical-align:3px;margin-left:4px}
+.pr{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--sep)}
+.pr:first-of-type{border-top:0}
+.pr .pt{cursor:pointer}.pr .pt b{display:block;font-size:16px;letter-spacing:-.02em}.pr .pt b.in{color:var(--green)}
+.pr .pt small{display:block;color:var(--soft);font-size:13px}
+.pc{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-top:8px;padding-bottom:2px}.pc::-webkit-scrollbar{display:none}
+.pc button{flex:none}
+.pc button{display:flex;align-items:center;gap:5px;min-height:34px;padding:0 10px 0 6px;border-radius:99px;background:var(--fill);font-size:13px;font-weight:600}
+.pc button[aria-pressed=true]{background:var(--pri);color:var(--onpri)}
+.pa{display:grid;gap:6px}
+.pa button{width:40px;height:40px;min-height:40px;border-radius:50%;background:var(--fill);font-size:17px;font-weight:700}
+.pa button[data-pok]{background:var(--green);color:#fff}
+</style>
+  <div id="pend"></div>
   <div class="hero g" style="margin-top:10px">
     <div>
       <div class="mood" id="mood"></div>
@@ -305,6 +321,8 @@ dialog::backdrop{background:rgba(0,0,0,.32)}
     <div id="crows"></div>
     <button class="btn2" id="addCat" style="width:100%">+ Nueva categoría</button>
     <div class="sumc" id="cSum"></div>
+    <div class="lbl">Captura automática de tus bancos</div>
+    <div class="g" style="padding:6px 14px;border-radius:18px" id="capbox"></div>
     <div class="lbl">Cuenta y apps</div>
     <div class="g" style="padding:6px 14px;border-radius:18px" id="acct"></div>
   </div>
@@ -363,6 +381,7 @@ const INCATS=[{id:'salario',n:'Salario',e:'salario'},{id:'extra',n:'Extra / carr
 const DEF_E=Object.fromEntries(CATS.map(c=>[c.id,c.e]));
 const CONF=['#ff3b30','#ff9500','#ffcc00','#34c759','#007aff','#af52de','#ff2d55'];
 
+let capS=null; // 1.2: estado de la captura automática (solo APK)
 let st={tx:[],fijos:[],metas:[],days:[],cfg:null,cfgRead:false,month:todayStr().slice(0,7),scr:'inicio',fc:'',q:''};
 let db=null,loaded=false,undoFn=null,toastT=0;
 let f={type:'gasto',cat:'comida',amt:'',edit:null,meta:''};
@@ -404,18 +423,18 @@ const APK_URL='https://github.com/s3bsbarr/MRitmo/releases/download/presupuesto-
 const IS_ART=typeof window.claude?.use==='function'||/claude|anthropic/i.test(location.hostname);
 const IS_APK=!!window.Capacitor?.isNativePlatform?.();
 const T={tx:'fin_tx',fijos:'fin_fijos',metas:'fin_metas',days:'fin_days'};
-const COLS={fin_tx:['id','user_id','type','amount','cat','note','date','fijo','meta','source','created'],fin_fijos:['id','user_id','name','amount','day','cat'],fin_metas:['id','user_id','name','target','e','created'],fin_days:['user_id','day','nospend'],fin_cfg:['user_id','name','income','cats','budgets']};
+const COLS={fin_tx:['id','user_id','type','amount','cat','note','date','fijo','meta','source','created','pending','raw','origin'],fin_fijos:['id','user_id','name','amount','day','cat'],fin_metas:['id','user_id','name','target','e','created'],fin_days:['user_id','day','nospend'],fin_cfg:['user_id','name','income','cats','budgets','rules','rate_usd','rate_at','capture_hash']};
 const PK={fin_tx:['id'],fin_fijos:['id'],fin_metas:['id'],fin_days:['user_id','day'],fin_cfg:['user_id']};
 let uidCur=null,sb=null,mcp=null,email='';
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 const toRow={
-  tx:o=>({id:o.id,user_id:uidCur,type:o.type,amount:o.amount,cat:o.cat,note:o.note||'',date:o.date,fijo:o.fijo||null,meta:o.meta||null,source:o.source||'app',created:new Date(o.created||Date.now()).toISOString()}),
+  tx:o=>({id:o.id,user_id:uidCur,type:o.type,amount:o.amount,cat:o.cat,note:o.note||'',date:o.date,fijo:o.fijo||null,meta:o.meta||null,source:o.source||'app',created:new Date(o.created||Date.now()).toISOString(),pending:!!o.pending,raw:o.raw||null,origin:o.origin||null}),
   fijos:o=>({id:o.id,user_id:uidCur,name:o.name,amount:o.amount,day:o.day||1,cat:o.cat||'otros'}),
   metas:o=>({id:o.id,user_id:uidCur,name:o.name,target:o.target,e:o.e||'target',created:new Date(o.created||Date.now()).toISOString()}),
   days:o=>({user_id:uidCur,day:o.id,nospend:true})};
 const fromRow={
-  tx:r=>({id:r.id,type:r.type,amount:Number(r.amount),cat:r.cat,note:r.note||'',date:String(r.date).slice(0,10),fijo:r.fijo||undefined,meta:r.meta||undefined,source:r.source,created:Date.parse(r.created)||0}),
+  tx:r=>({id:r.id,type:r.type,amount:Number(r.amount),cat:r.cat,note:r.note||'',date:String(r.date).slice(0,10),fijo:r.fijo||undefined,meta:r.meta||undefined,source:r.source,created:Date.parse(r.created)||0,pending:!!r.pending,raw:r.raw||'',origin:r.origin||''}),
   fijos:r=>({id:r.id,name:r.name,amount:Number(r.amount),day:r.day,cat:r.cat}),
   metas:r=>({id:r.id,name:r.name,target:Number(r.target),e:r.e,created:Date.parse(r.created)||0}),
   days:r=>({id:String(r.day??r).slice(0,10)})};
@@ -476,17 +495,136 @@ function put(col,obj){
   queue({k:'up',t:T[col],row:toRow[col](obj)});
 }
 function del(col,id){st[ARR[col]]=st[ARR[col]].filter(x=>x.id!==id);render();saveCache();queue({k:'del',t:T[col],key:id})}
-function saveCfg(cfg){st.cfg=cfg;render();saveCache();queue({k:'up',t:'fin_cfg',row:{user_id:uidCur,name:cfg.name||'',income:cfg.income||0,cats:cfg.cats||[],budgets:cfg.budgets||{}}})}
+function saveCfg(cfg){st.cfg=cfg;render();saveCache();queue({k:'up',t:'fin_cfg',row:{user_id:uidCur,name:cfg.name||'',income:cfg.income||0,cats:cfg.cats||[],budgets:cfg.budgets||{},rules:cfg.rules||{},rate_usd:cfg.rate_usd??null,rate_at:cfg.rate_at??null,capture_hash:cfg.capture_hash??null}})}
 function saveCache(){if(uidCur)LS.set('mp.cache.'+uidCur,{tx:st.tx,fijos:st.fijos,metas:st.metas,days:st.days,cfg:st.cfg})}
 async function reload(){
   try{const d=await API.load();
     st.tx=(d.tx||[]).map(fromRow.tx);st.fijos=(d.fijos||[]).map(fromRow.fijos);st.metas=(d.metas||[]).map(fromRow.metas);st.days=(d.days||[]).map(fromRow.days);
-    st.cfg=d.cfg?{name:d.cfg.name,income:Number(d.cfg.income),cats:d.cfg.cats,budgets:d.cfg.budgets}:null;
+    st.cfg=d.cfg?{name:d.cfg.name,income:Number(d.cfg.income),cats:d.cfg.cats,budgets:d.cfg.budgets,rules:d.cfg.rules||{},rate_usd:d.cfg.rate_usd==null?null:Number(d.cfg.rate_usd),rate_at:d.cfg.rate_at||null,capture_hash:d.cfg.capture_hash||null}:null;
     applyOutbox();st.cfgRead=true;saveCache();
-    if(!loaded){loaded=true;clearTimeout(timer)}if(!outbox.length)status('');render();
+    if(!loaded){loaded=true;clearTimeout(timer);ensureCapture()}if(!outbox.length)status('');render();
+    processCaptures();
   }catch(e){console.warn(e);if(!loaded)status('No se pudieron cargar tus datos ('+(e?.message||e)+'). Reintentando…');setTimeout(reload,10000)}
 }
 let rlT=0;const soon=()=>{clearTimeout(rlT);rlT=setTimeout(()=>{if(!outbox.length)reload()},700)};
+
+/* ---------- 1.2 · captura automática: avisos de tus bancos → movimientos por clasificar ----------
+   El APK sube cada aviso de banco a fin_capture (ver BankListener.java). Aquí cualquier
+   cliente lo interpreta y crea un movimiento con pending=true para que digas qué fue. */
+const CAP_RULES=[
+  [/rappi|ifood|didi ?food|domicilios|mcdonald|burger|kfc|frisby|el corral|crepes|subway|pizza|restaurante|almuerzo|corrientazo|asadero|panaderia|panadería/i,'comida'],
+  [/\b[eé]xito\b|carulla|jumbo|olimpica|olímpica|d1\b|tiendas ara|\bara\b|isimo|ísimo|metro\b|makro|surtimax|alkosto|justo y bueno|mercado/i,'comida'],
+  [/juan valdez|tostao|oma\b|starbucks|dunkin|cafe|café|tinto|heladeria|heladería|oxxo|ara\b/i,'antojos'],
+  [/uber|didi|cabify|indrive|beat\b|picap|tullave|tu llave|transmilenio|sitp|terpel|primax|texaco|esso|biomax|gasolina|peaje|parqueadero|parking/i,'transp'],
+  [/netflix|spotify|prime video|amazon prime|disney|hbo|max\b|youtube|apple\.com|icloud|google (one|play)|claude|anthropic|openai|chatgpt|crunchyroll|xbox|playstation|steam|riot/i,'subs'],
+  [/claro|movistar|tigo|wom\b|etb\b|enel|codensa|vanti|gas natural|acueducto|eaab|internet|celular|recarga/i,'serv'],
+  [/farmacia|drogueria|droguería|cruz verde|locatel|farmatodo|cafam|colsubsidio|medic|clinica|clínica|odonto|optica|óptica/i,'salud'],
+  [/cine|cinecolombia|cinemark|procinal|bar\b|discoteca|club|tickets|tuboleta|eticket|concierto/i,'ocio'],
+  [/falabella|zara|h&m|adidas|nike|mercadolibre|mercado libre|amazon|temu|shein|aliexpress|ktronix|homecenter|tienda/i,'compras'],
+  [/credito|crédito|cuota|prestamo|préstamo|tarjeta de credito|abono a/i,'deudas']
+];
+const normMerch=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z ]+/g,' ').replace(/\s+/g,' ').trim().split(' ').slice(0,2).join(' ');
+function numOf(raw,cur){
+  let s=String(raw).replace(/[.,]+$/,'');
+  if(cur==='USD')return Number(s.replace(/,/g,'')); // Binance: punto decimal, coma de miles
+  const last=Math.max(s.lastIndexOf('.'),s.lastIndexOf(','));
+  if(last<0)return Number(s);
+  const k=s.length-last-1;
+  if(k===3)return Number(s.replace(/[.,]/g,''));            // $25.000 · 25,000 · 1.234.567
+  return Number(s.slice(0,last).replace(/[.,]/g,'')+'.'+s.slice(last+1)); // $25.000,00 · 25,000.50
+}
+function parseCap(c){
+  const s=((c.title||'')+'. '+(c.text||'')).replace(/\s+/g,' ').trim();
+  let cur='COP',raw=null,m;
+  if((m=s.match(/([0-9][0-9.,]*)\s?(USDT|USDC|USD)\b/i))){raw=m[1];cur='USD'}
+  else if((m=s.match(/\b(USDT|USDC|USD)\s?\$?\s?([0-9][0-9.,]*)/i))){raw=m[2];cur='USD'}
+  else if((m=s.match(/(?:\$|\bCOP)\s?([0-9][0-9.,]*)/i))){raw=m[1]}
+  else if((m=s.match(/([0-9][0-9.,]{3,})\s?(?:COP|pesos)\b/i))){raw=m[1]}
+  let amount=raw?numOf(raw,cur):0;if(!isFinite(amount))amount=0;
+  const inc=/(recibiste|te (envi|transfiri|consign|lleg|abon|pag)|abono (a tu|por|de)|n[oó]mina|consignaci|dep[oó]sito|reembolso|devoluci|recibido|received|ingreso a tu|te pagaron|llegaron)/i.test(s);
+  const type=inc?'ingreso':'gasto';
+  let merch='';
+  const pats=[/\b(?:en|at)\s+([A-Za-z0-9ÁÉÍÓÚÑáéíóúñ*.&' -]{2,40}?)(?=\s+(?:con|desde|el|por|a las|hora|de tu|tu|fecha|ref)\b|\s+\d{1,2}\/\d|[.,:]|$)/i,
+              /\b(?:to|para)\s+([A-Za-z0-9ÁÉÍÓÚÑáéíóúñ*.&' -]{2,40}?)(?=\s+(?:desde|el|por|con|via|vía)\b|[.,:]|$)/i,
+              /\b(?:a)\s+([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ*.&' -]{2,40}?)(?=\s+(?:desde|el|por|con)\b|[.,:]|$)/,
+              /\b(?:de)\s+([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ*.&' -]{2,40}?)(?=\s+(?:a tu|en tu|el|por)\b|[.,:]|$)/];
+  const who=s.match(/(?:^|[.!:]\s)([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ]+(?: [A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ]+){0,3})\s+te\s+(?:envi|transfiri|pag|consign)/);
+  if(inc&&who)merch=who[1];
+  if(!merch)for(const p of (inc?[pats[3],pats[1],pats[0]]:[pats[0],pats[1],pats[2]])){const r=s.match(p);if(r&&!/^\$|^[0-9]/.test(r[1])){merch=r[1].replace(/\s+/g,' ').trim();break}}
+  if(/^(tu|su|la|el|cuenta|tarjeta|nequi|bancolombia|banco|bogot)|informa/i.test(merch))merch='';
+  if(inc&&!merch&&/n[oó]mina/i.test(s))merch='Nómina';
+  return{amount,cur,usd:cur==='USD'?amount:0,type,merch,text:s};
+}
+function suggestCat(p){
+  const rules=st.cfg?.rules||{};const k=normMerch(p.merch);
+  if(k&&rules[k]&&(catOf(rules[k]).id===rules[k]))return rules[k];
+  if(p.type==='ingreso')return /n[oó]mina|salario|sueldo|pago de nomina/i.test(p.text)?'salario':'otroing';
+  if(p.merch)for(const [re,cat] of CAP_RULES)if(re.test(p.merch))return cat;
+  for(const [re,cat] of CAP_RULES)if(re.test(p.text.replace(/pago exitoso|exitos[oa]/gi,'')))return cat;
+  return 'otros';
+}
+async function usdRate(){
+  const c=st.cfg||{};const fresh=c.rate_at&&Date.now()-Date.parse(c.rate_at)<864e5;
+  if(c.rate_usd&&fresh)return Number(c.rate_usd);
+  if(!IS_ART){try{const r=await fetch('https://open.er-api.com/v6/latest/USD');const j=await r.json();const v=Number(j?.rates?.COP);
+    if(v>1000){if(st.cfgRead&&st.cfg)saveCfg({...st.cfg,rate_usd:Math.round(v),rate_at:new Date().toISOString()});return Math.round(v)}}catch(e){}}
+  return Number(c.rate_usd)||4000;
+}
+const capAPI={
+  async list(){
+    if(IS_ART)return(await sql(`select coalesce(json_agg(c order by id),'[]') as d from (select * from public.fin_capture where user_id='${OWNER}' and status='nuevo' order by id limit 50) c`))[0]?.d||[];
+    const{data,error}=await sb.from('fin_capture').select('*').eq('status','nuevo').order('id').limit(50);if(error)throw error;return data||[];
+  },
+  async mark(id,status,txId){
+    if(IS_ART){await sql(`update public.fin_capture set status='${safeId(status)}', tx_id=${txId?`'${safeId(txId)}'`:'null'} where user_id='${OWNER}' and id=${Number(id)}`);return}
+    await sb.from('fin_capture').update({status,tx_id:txId||null}).eq('id',id);
+  }};
+let capBusy=false;
+async function processCaptures(){
+  if(capBusy||!db||!uidCur||!st.cfgRead)return;capBusy=true;
+  try{
+    const rows=await capAPI.list();let added=0;
+    for(const c of rows){
+      const p=parseCap(c);
+      if(!p.amount){await capAPI.mark(c.id,'sin_monto');continue}
+      let amount=p.amount,note=p.merch||c.app||'Movimiento';
+      if(p.cur==='USD'){const r=await usdRate();amount=Math.round(p.amount*r);note=(p.merch||c.app)+' · '+p.amount+' USD'}
+      const t0=Date.parse(c.posted_at)||Date.now();
+      const dup=st.tx.find(t=>t.id!=='cap'+c.id&&t.type===p.type&&Math.abs(t.amount-amount)<=Math.max(1,amount*.005)&&Math.abs((t.created||0)-t0)<6*60e3&&(t.origin||'')!==(c.app||''));
+      if(dup){await capAPI.mark(c.id,'duplicado',dup.id);continue}
+      const d=new Date(t0);
+      const tx={id:'cap'+c.id,type:p.type,amount,cat:suggestCat(p),note:note.slice(0,80),date:dstr(d),created:t0,source:'auto',origin:c.app||'',raw:p.text.slice(0,500),pending:true};
+      if(!st.tx.some(t=>t.id===tx.id)){put('tx',tx);added++}
+      await capAPI.mark(c.id,'tx',tx.id);
+    }
+    if(added&&loaded)toast(added===1?'Nuevo movimiento por clasificar':added+' movimientos por clasificar','receipt');
+  }catch(e){console.warn('captura',e)}
+  finally{capBusy=false}
+}
+function learn(tx){
+  const k=normMerch(tx.note?.split(' · ')[0]);if(!k||!st.cfg)return;
+  const rules={...(st.cfg.rules||{})};if(rules[k]===tx.cat)return;rules[k]=tx.cat;saveCfg({...st.cfg,rules});
+}
+function confirmTx(id,cat){const t=st.tx.find(x=>x.id===id);if(!t)return;const n={...t,pending:false};if(cat)n.cat=cat;put('tx',n);learn(n)}
+
+/* Llave de este celular para que el servicio de Android suba los avisos sin la sesión. */
+const BankCapture=IS_APK?window.Capacitor?.registerPlugin?.('BankCapture'):null;
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function ensureCapture(){
+  if(!BankCapture||!uidCur||!st.cfgRead)return;
+  try{
+    let secret=LS.get('mp.capsecret.'+uidCur,'');
+    const want=secret?hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret))):'';
+    if(!secret||!st.cfg||st.cfg.capture_hash!==want){
+      secret=hex(crypto.getRandomValues(new Uint8Array(32)).buffer);LS.set('mp.capsecret.'+uidCur,secret);
+      const h=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret)));
+      saveCfg({...(st.cfg||{name:'',income:0,cats:CATS.map(({id,n,e})=>({id,n,e})),budgets:{}}),capture_hash:h});
+      await new Promise(r=>setTimeout(r,1500)); // que el hash llegue antes que el primer envío
+    }
+    await BankCapture.setConfig({secret,url:SB_URL,key:SB_KEY});
+  }catch(e){console.warn('llave captura',e)}
+}
+async function capStatus(){try{return BankCapture?await BankCapture.status():null}catch(e){return null}}
 
 /* ---------- streak ---------- */
 function activeDays(){const s=new Set(st.tx.map(t=>t.date));st.days.forEach(d=>s.add(d.id));return s}
@@ -516,7 +654,7 @@ const BADGES=[
 function badgeCtx(){
   const si=streakInfo(),cur=todayStr().slice(0,7);
   const months=[...new Set(st.tx.map(t=>(t.date||'').slice(0,7)))];
-  const incOf=ym=>monthTx(ym).filter(t=>t.type==='ingreso').reduce((a,t)=>a+t.amount,0)||income();
+  const incOf=ym=>Math.max(monthTx(ym).filter(t=>t.type==='ingreso').reduce((a,t)=>a+t.amount,0),income());
   const expOf=ym=>monthTx(ym).filter(t=>t.type==='gasto').reduce((a,t)=>a+t.amount,0);
   const savOf=ym=>monthTx(ym).filter(t=>t.type==='gasto'&&t.cat==='ahorro').reduce((a,t)=>a+t.amount,0);
   const wk=new Date();wk.setDate(wk.getDate()-6);const from=dstr(wk);
@@ -544,16 +682,34 @@ function ringSVG(p1,p2,col){
   const C1=2*Math.PI*52,C2=2*Math.PI*38;
   return `<svg viewBox="0 0 120 120"><circle class="t1" cx="60" cy="60" r="52"/>${p1>0?`<circle cx="60" cy="60" r="52" stroke-width="12" style="stroke:${col};stroke-dasharray:${C1*Math.min(1,p1)} ${C1}"/>`:''}<circle class="t2" cx="60" cy="60" r="38"/>${p2>0?`<circle class="v2" cx="60" cy="60" r="38" style="stroke-dasharray:${C2*Math.min(1,p2)} ${C2}"/>`:''}</svg>`;
 }
+function renderPend(){
+  const ps=st.tx.filter(t=>t.pending).sort((a,b)=>(b.created||0)-(a.created||0));
+  const el=$('#pend');
+  const ask=IS_APK&&capS&&!capS.listener&&!LS.get('mp.capdismiss',false);
+  const banner=ask?`<div class="pend g card"><div class="insc" style="padding:0">${E('sparkles',40)}<div><b>Que tus gastos se anoten solos</b><span>Activa la lectura de avisos de tus bancos y la app te pregunta qué fue cada movimiento.</span></div></div><div class="mrow" style="margin:12px 0 4px"><button class="btn" id="capGo">Activar</button><button class="btn2" id="capLater">Ahora no</button></div></div>`:'';
+  if(!ps.length){el.innerHTML=banner;return}
+  const quick=['comida','transp','antojos','compras','subs','serv'];
+  const now=todayStr(),y=new Date();y.setDate(y.getDate()-1);const yest=dstr(y);
+  el.innerHTML=`<div class="pend g card"><div class="ch"><h2>Por clasificar<span class="cnt">${ps.length}</span></h2>${ps.length>1?'<button id="pendAll">Confirmar todo</button>':''}</div>`+ps.slice(0,8).map(t=>{
+    const c=catOf(t.cat),inn=t.type==='ingreso';
+    const when=(t.date===now?'hoy':t.date===yest?'ayer':t.date)+(t.created?' · '+new Date(t.created).toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'}):'');
+    const opts=inn?[t.cat,...INCATS.map(x=>x.id).filter(x=>x!==t.cat)]:[t.cat,...quick.filter(x=>x!==t.cat)].slice(0,5);
+    return `<div class="pr" data-p="${esc(t.id)}"><span class="et">${E(c.e,30)}</span><div class="pt" data-pedit="${esc(t.id)}"><b class="${inn?'in':''}">${inn?'+ ':'− '}${esc(money(t.amount))}</b><small style="color:var(--ink);font-size:14px">${esc(t.note||c.n)}</small><small>${esc(t.origin||'Banco')} · ${esc(when)}</small>
+      <div class="pc">${opts.map(id=>{const k=catOf(id);return `<button data-pcat="${esc(id)}" data-id="${esc(t.id)}" aria-pressed="${id===t.cat}">${E(k.e,20)}${esc(k.n)}</button>`}).join('')}<button data-pedit="${esc(t.id)}">Otra…</button></div></div>
+      <div class="pa"><button data-pok="${esc(t.id)}" aria-label="Confirmar">✓</button><button data-pno="${esc(t.id)}" aria-label="No contar este movimiento">×</button></div></div>`}).join('')
+    +(ps.length>8?`<div class="muted" style="padding:8px 0">y ${ps.length-8} más</div>`:'')+'</div>'+banner;
+}
 function renderInicio(){
+  renderPend();
   const h=new Date().getHours(),name=(st.cfg?.name||'Sebas').trim();
   $('#hello').innerHTML=E('wave',22)+esc((h<12?'Buenos días':h<19?'Buenas tardes':'Buenas noches')+(name?', '+name:''));
   const mt=monthTx(),gastos=mt.filter(t=>t.type==='gasto');
-  const ingReg=mt.filter(t=>t.type==='ingreso').reduce((a,t)=>a+t.amount,0),inc=ingReg||income();
+  const ingReg=mt.filter(t=>t.type==='ingreso').reduce((a,t)=>a+t.amount,0),inc=Math.max(ingReg,income()); // un ingreso chico (te devolvieron plata) no reemplaza el sueldo esperado
   const exp=gastos.reduce((a,t)=>a+t.amount,0),sav=gastos.filter(t=>t.cat==='ahorro').reduce((a,t)=>a+t.amount,0);
   const pend=st.fijos.filter(x=>!fijoPaid(x)).reduce((a,x)=>a+(x.amount||0),0);
   const libre=inc-exp-pend,now=todayStr(),cur=now.slice(0,7),dayN=Number(now.slice(8));
   let days=0,tp=1;if(st.month===cur){days=dim(st.month)-dayN+1;tp=dayN/dim(st.month)}else if(st.month>cur){days=dim(st.month);tp=0}
-  $('#incLab').textContent=ingReg?'Ingresos':(income()?'Ingreso esperado':'Ingresos');
+  $('#incLab').textContent=ingReg>=income()&&ingReg?'Ingresos':(income()?'Ingreso esperado':'Ingresos');
   $('#fInc').textContent=money(inc);$('#fExp').textContent=money(exp);$('#fPend').textContent=money(pend);$('#fSav').textContent=money(sav);
   const sp=inc?(exp+pend)/inc:0;let mood,emo,col;
   if(!inc){mood=exp?'Falta tu ingreso':'Empecemos';emo='wave';col='var(--soft)'}
@@ -617,7 +773,7 @@ function renderMov(){
     const lab=d===now?'Hoy':d===yest?'Ayer':new Date(d+'T12:00:00').toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'short'});
     const tot=ts.filter(t=>t.type==='gasto').reduce((a,t)=>a+t.amount,0);
     return `<div class="dh"><span style="text-transform:capitalize">${esc(lab)}</span><span>${tot?'− '+esc(money(tot)):''}</span></div><div class="g list">${ts.map(t=>{const c=catOf(t.cat),inn=t.type==='ingreso';
-      return `<button class="tx" data-edit="${esc(t.id)}"><span class="et">${E(c.e,28)}</span><div>${esc(t.note||c.n)}<small>${esc(c.n)}${t.fijo?' · fijo':''}${t.meta?' · meta':''}${t.source==='claude'?' · vía Claude':''}</small></div><span class="am${inn?' in':''}">${inn?'+ ':'− '}${esc(money(t.amount))}</span></button>`}).join('')}</div>`;
+      return `<button class="tx" data-edit="${esc(t.id)}"><span class="et">${E(c.e,28)}</span><div>${esc(t.note||c.n)}<small>${esc(c.n)}${t.fijo?' · fijo':''}${t.meta?' · meta':''}${t.source==='claude'?' · vía Claude':''}${t.pending?' · por clasificar':(t.source==='auto'?' · '+esc(t.origin||'auto'):'')}</small></div><span class="am${inn?' in':''}">${inn?'+ ':'− '}${esc(money(t.amount))}</span></button>`}).join('')}</div>`;
   }).join('');
 }
 
@@ -697,7 +853,8 @@ function saveTx(){
   const base=f.edit?st.tx.find(t=>t.id===f.edit):null;
   const obj={...(base||{}),id:base?.id||uid(),type:f.type,amount,cat:f.cat,note:$('#note').value.trim(),date,created:base?.created||Date.now()};
   if(f.type==='gasto'&&f.cat==='ahorro'&&f.meta)obj.meta=f.meta;else delete obj.meta;
-  put('tx',obj);$('#addS').close();
+  const wasPending=!!base?.pending;if(wasPending)obj.pending=false;
+  put('tx',obj);$('#addS').close();if(wasPending)learn(obj);
   if(date.slice(0,7)!==st.month){st.month=date.slice(0,7);render()}
   const after=streakInfo();
   if(!base&&after.cur>before.cur&&after.cur>1){toast('Racha de '+after.cur+' días. ¡Sigue así!','fire')}
@@ -708,6 +865,17 @@ $('#saveTx').addEventListener('click',saveTx);
 $('#delTx').addEventListener('click',()=>{const t=st.tx.find(x=>x.id===f.edit);if(!t)return;del('tx',t.id);$('#addS').close();toast('Borrado '+money(t.amount),'receipt',()=>put('tx',t))});
 $('#list').addEventListener('click',e=>{const r=e.target.closest('[data-edit]');if(!r)return;const t=st.tx.find(x=>x.id===r.dataset.edit);if(!t)return;
   openAdd({type:t.type,cat:t.cat,amt:String(t.amount),edit:t.id,meta:t.meta||'',note:t.note,date:t.date})});
+$('#pend').addEventListener('click',e=>{
+  if(e.target.closest('#capGo')){openCfg();setTimeout(()=>$('#capbox')?.scrollIntoView({behavior:'smooth'}),400);return}
+  if(e.target.closest('#capLater')){LS.set('mp.capdismiss',true);renderPend();return}
+  const all=e.target.closest('#pendAll');
+  if(all){const ps=st.tx.filter(t=>t.pending);ps.forEach(t=>confirmTx(t.id));toast(ps.length+' movimientos confirmados','check');return}
+  const c=e.target.closest('[data-pcat]');if(c){confirmTx(c.dataset.id,c.dataset.pcat);toast('Listo: '+catOf(c.dataset.pcat).n,catOf(c.dataset.pcat).e);return}
+  const ok=e.target.closest('[data-pok]');if(ok){const t=st.tx.find(x=>x.id===ok.dataset.pok);confirmTx(ok.dataset.pok);if(t)toast('Listo: '+catOf(t.cat).n,catOf(t.cat).e);return}
+  const no=e.target.closest('[data-pno]');if(no){const t=st.tx.find(x=>x.id===no.dataset.pno);if(!t)return;del('tx',t.id);toast('No se cuenta: '+money(t.amount),'receipt',()=>put('tx',t));return}
+  const ed=e.target.closest('[data-pedit]');if(ed){const t=st.tx.find(x=>x.id===ed.dataset.pedit);if(!t)return;
+    openAdd({type:t.type,cat:t.cat,amt:String(t.amount),edit:t.id,meta:t.meta||'',note:t.note,date:t.date})}
+});
 $('#fchips').addEventListener('click',e=>{const b=e.target.closest('[data-fc]');if(!b)return;st.fc=b.dataset.fc;renderMov()});
 $('#q').addEventListener('input',e=>{st.q=e.target.value;renderMov()});
 $('#buds').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(!b)return;st.fc=b.dataset.cat;renderMov();go('movimientos')});
@@ -755,6 +923,7 @@ $('#metas').addEventListener('click',e=>{
 /* settings */
 let draft=null,pickRow=-1;
 function openCfg(){
+  drawCap();
   if(db&&!st.cfgRead){toast('Espera a que carguen tus datos','zzz');return}
   draft={name:st.cfg?.name??'Sebas',income:income(),cats:cats().map(c=>({id:c.id,n:c.n,e:c.e})),budgets:{...budgets()}};pickRow=-1;
   $('#cName').value=draft.name;$('#cInc').value=draft.income?String(draft.income):'';drawCfg();open('#cfgS');
@@ -792,7 +961,23 @@ show();render();
 
 /* ---------- connect ---------- */
 const timer=setTimeout(()=>{if(!loaded)status('Tus datos tardan en llegar. Revisa tu conexión.')},12000);
+async function drawCap(){
+  const box=$('#capbox');
+  if(!IS_APK){if(!box)return;box.innerHTML=`<div class="insc" style="padding:10px 0">${E('phone',34)}<div><b>Funciona en la app de Android</b><span>Lee los avisos de Banco de Bogotá, Nequi, Binance y Bancolombia, y te pregunta qué fue cada movimiento. Lo que capture aparece aquí también.</span></div></div>`;return}
+  const s=await capStatus();capS=s;renderPend();if(!box)return;
+  if(!s){box.innerHTML=`<div class="insc" style="padding:10px 0">${E('grimace',34)}<div><b>Actualiza la app</b><span>Esta versión no trae la captura.</span></div></div>`;return}
+  const ok=s.listener&&s.notify;
+  box.innerHTML=`<div class="insc" style="padding:10px 0">${E(ok?'check':(s.listener?'cal':'lock'),34)}<div><b>${s.listener?'Leyendo avisos de tus bancos':'Desactivada'}</b><span>${s.listener?'Banco de Bogotá, Nequi, Binance, Bancolombia y SMS de bancos.'+(s.queued?' '+s.queued+' por subir cuando haya internet.':''):'Dale permiso de "Acceso a notificaciones" para que registre tus movimientos sola.'}</span></div></div>`
+    +(s.listener?'':`<button class="btn" id="capOn" style="width:100%;margin:4px 0 8px">Activar acceso a notificaciones</button>
+      <div class="muted" style="margin:0 2px 8px;line-height:1.4">Si Android dice <b>"Ajuste restringido"</b> o el interruptor sale gris: toca <b>Abrir información de la app</b>, luego los tres puntos ⋮ arriba a la derecha → <b>Permitir ajustes restringidos</b>, y vuelve a activarlo.</div>
+      <button class="btn2" id="capInfo" style="width:100%;margin:0 0 8px">Abrir información de la app</button>`)
+    +(s.notify?'':`<button class="btn2" id="capNotif" style="width:100%;margin:4px 0 8px">Permitir que te pregunte con una notificación</button>`);
+  const on=$('#capOn');if(on)on.onclick=()=>BankCapture.openListenerSettings();
+  const inf=$('#capInfo');if(inf)inf.onclick=()=>BankCapture.openAppInfo();
+  const nt=$('#capNotif');if(nt)nt.onclick=async()=>{await BankCapture.requestNotify();setTimeout(drawCap,1500)};
+}
 function drawAcct(){
+  drawCap();
   const rows=[];
   if(IS_ART)rows.push(['sparkles','Dentro de Claude','Usa tu conector de Supabase. Lo que registres aquí aparece en el celular.']);
   else rows.push(['check','Conectado',email||'Tu cuenta de MRitmo']);
@@ -824,8 +1009,8 @@ function loadScript(src){return new Promise((ok,ko)=>{const s=document.createEle
   try{await loadScript('vendor/supabase.js')}catch(e){status('No se pudo cargar la app. Revisa tu conexión.');return}
   sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'mpresupuesto.auth'}});
   const go=s=>{email=s.user.email||'';$('#login').classList.remove('on');startWith(s.user.id);
-    for(const t of Object.values(T).concat('fin_cfg'))sb.channel('mp-'+t).on('postgres_changes',{event:'*',schema:'public',table:t,filter:'user_id=eq.'+s.user.id},soon).subscribe();
-    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){flush();soon()}})};
+    for(const t of Object.values(T).concat('fin_cfg','fin_capture'))sb.channel('mp-'+t).on('postgres_changes',{event:'*',schema:'public',table:t,filter:'user_id=eq.'+s.user.id},soon).subscribe();
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){flush();soon();if(BankCapture){BankCapture.flush().catch(()=>{});drawAcct()}}})};
   const{data:{session}}=await sb.auth.getSession();
   if(session){go(session);return}
   clearTimeout(timer);status('');$('#login').classList.add('on');
