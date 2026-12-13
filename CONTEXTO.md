@@ -1,6 +1,6 @@
 # MRitmo — contexto del proyecto
 
-> Documento vivo. Se actualiza con cada versión. Última versión descrita: **1.12.2** (13 dic 2026).
+> Documento vivo. Se actualiza con cada versión. Última versión descrita: **1.12.3** (13 dic 2026).
 > Repositorio: github.com/s3bsbarr/MRitmo · Descargas: pestaña Releases (v1.2, v1.3, v1.4…).
 
 ## 1. Qué es MRitmo
@@ -295,3 +295,13 @@ Notas para quien construye:
 - **Cambios:** `src/screens/Focus.tsx` y `src/components/FocusFull.tsx` vuelven exactamente a la 1.10 (título, número grande, barra, Pausar/Seguir, Terminé, 5 min, Cambiar de tarea; pantalla completa negro sobre blanco con +5 min / Pausar / Terminé). Se eliminaron `src/components/TimerCard.tsx` y la dependencia `react-native-svg`.
 - **Arreglo de Android 17 (el más importante):** Sebas ya tiene **One UI 9 (Android 17)** en el S24, pero la Now Bar seguía mostrando la barra de Android 16. Causa: la reflexión buscaba el constructor `Metric(MetricValue, String)` y el real es `Metric(MetricValue, CharSequence)` (también existe uno con `int semanticStyle`); al fallar, caía en silencio a ProgressStyle. Corregido, y además `setCriticalMetric(0)` para que el chip muestre la cuenta regresiva. Firmas confirmadas en la referencia oficial (dic 2026): `TimeDifference.forTimer(Instant|long, int)`, `forPausedTimer(Duration, int)`, `FORMAT_ADAPTIVE = 1`, `FORMAT_CHRONOMETER = 2`. Verificar en Configuración → Temporizador en vivo → Plantilla: debe decir "Números grandes".
 - **Se conserva:** Now Bar por defecto con "Termina h:mm" y barra en la tinta (1.12.1); la tarjeta nativa en la notificación como opción en Configuración (1.12), con `ACTION.cancel`.
+
+## 1.12.3 · Tu día y tu personaje en la Now Bar (13 dic 2026)
+
+- **Confirmado en el S24 con One UI 9 (1.12.2):** la Now Bar muestra la cuenta regresiva grande (MetricStyle) con "Quedan" y los botones +5 min / Pausar / Terminé.
+- **Cambios (Sebas los eligió tras ver un prototipo):**
+  - Sin el cronómetro pequeño del encabezado (salía el tiempo dos veces).
+  - **Segunda métrica "Día" con el % del día** (`FixedText("42 %")`), en vez de la hora de fin. Android da el mismo ancho a cada métrica, así que el tiempo queda algo más pequeño y centrado en su mitad. El chip sigue con la cuenta regresiva (`setCriticalMetric(0)`).
+  - **Ícono grande = el personaje** en el estado del día (`moodFor`), dibujado en nativo píxel a píxel (×6, sin suavizado) con la paleta clara u oscura según el modo del teléfono. Solo en estilo Now Bar.
+- **Cómo llega:** `syncFocus(focus, tasks, gender)` calcula el % de hoy y el sprite y llama `RitmoLive.setExtras(dayPercent, rows, light, dark)` antes de `start`/`pause`; el nativo lo guarda en `ritmo_live`.
+- **No se puede:** negrilla o mover el número; en MetricStyle la letra, el grosor y la posición los pone el sistema. El único ajuste es `semanticStyle` (colorea la cifra), descartado para no romper el monocromo.

@@ -80,6 +80,53 @@ object LiveNotifier {
     return Live(title, endsAt, remaining, p.getLong("total", 1L))
   }
 
+  /** 1.12.3: the day's % (second metric) and the character sprite (large icon). */
+  fun setExtras(context: Context, dayPercent: Int, rows: String, light: String, dark: String) {
+    prefs(context).edit()
+      .putInt("dayPercent", dayPercent)
+      .putString("spriteRows", rows)
+      .putString("spriteLight", light)
+      .putString("spriteDark", dark)
+      .apply()
+  }
+
+  private fun dayPercent(context: Context) = prefs(context).getInt("dayPercent", -1)
+
+  /** The character as pixel art (nearest neighbour), colored for the shade's light or dark mode. */
+  private fun avatarBitmap(context: Context): Bitmap? = try {
+    val p = prefs(context)
+    val rows = p.getString("spriteRows", null)?.split("\n")?.filter { it.isNotEmpty() }
+    val colorsRaw = p.getString(if (isNight(context)) "spriteDark" else "spriteLight", null)
+    if (rows.isNullOrEmpty() || colorsRaw == null) null
+    else {
+      val colors = colorsRaw.split(",").mapNotNull { pair ->
+        val i = pair.indexOf('=')
+        if (i != 1) null else pair[0] to Color.parseColor(pair.substring(2))
+      }.toMap()
+      val w = rows.maxOf { it.length }
+      val h = rows.size
+      val px = 6
+      val side = maxOf(w, h) * px
+      val bmp = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+      val canvas = Canvas(bmp)
+      val paint = Paint().apply { isAntiAlias = false; style = Paint.Style.FILL }
+      val ox = (side - w * px) / 2f
+      val oy = (side - h * px) / 2f
+      rows.forEachIndexed { y, row ->
+        row.forEachIndexed { x, ch ->
+          val color = colors[ch]
+          if (ch != '.' && color != null) {
+            paint.color = color
+            canvas.drawRect(ox + x * px, oy + y * px, ox + (x + 1) * px, oy + (y + 1) * px, paint)
+          }
+        }
+      }
+      bmp
+    }
+  } catch (_: Throwable) {
+    null
+  }
+
   fun armedUntil(context: Context) = prefs(context).getLong("armedUntil", 0L)
 
   fun setArmedUntil(context: Context, at: Long) {
@@ -198,6 +245,7 @@ object LiveNotifier {
     }
 
     lastStyle = "standard"
+    if (!card) avatarBitmap(context)?.let { builder.setLargeIcon(android.graphics.drawable.Icon.createWithBitmap(it)) }
     if (card) applyCard(context, builder, live, remaining, armed)
     else if (Build.VERSION.SDK_INT >= 36) applyLiveUpdate(context, builder, live, remaining)
     else builder.extras.putBoolean(EXTRA_REQUEST_PROMOTED, true)
@@ -340,7 +388,7 @@ object LiveNotifier {
    * Android 17 (One UI 9): MetricStyle with a single countdown metric, so the
    * time fills the expanded Live Update. Built by reflection (compiles with SDK 36).
    */
-  private fun applyMetricStyle(builder: Notification.Builder, live: Live, remaining: Long): Boolean {
+  private fun applyMetricStyle(context: Context, builder: Notification.Builder, live: Live, remaining: Long): Boolean {
     if (Build.VERSION.SDK_INT < 37) return false
     return try {
       val metricCls = Class.forName("android.app.Notification\$Metric")
@@ -361,12 +409,25 @@ object LiveNotifier {
       val metric = metricCls.getConstructor(valueCls, CharSequence::class.java).newInstance(value, label)
       val style = styleCls.getConstructor().newInstance()
       styleCls.getMethod("addMetric", metricCls).invoke(style, metric)
+      // 1.12.3: the day's % beside the countdown (Android gives both the same width).
+      val pct = dayPercent(context)
+      if (pct >= 0) {
+        try {
+          val textCls = Class.forName("android.app.Notification\$Metric\$FixedText")
+          val dayValue = textCls.getConstructor(CharSequence::class.java).newInstance("$pct %")
+          val dayMetric = metricCls.getConstructor(valueCls, CharSequence::class.java).newInstance(dayValue, "Día")
+          styleCls.getMethod("addMetric", metricCls).invoke(style, dayMetric)
+        } catch (_: Throwable) {
+        }
+      }
       // The countdown is the metric the status-bar chip should show.
       try {
         styleCls.getMethod("setCriticalMetric", Int::class.javaPrimitiveType).invoke(style, 0)
       } catch (_: Throwable) {
       }
       builder.setStyle(style as Notification.Style)
+      // The big metric already counts down: no second, small clock in the header (1.12.3).
+      builder.setUsesChronometer(false).setShowWhen(false)
       lastStyle = "metric"
       true
     } catch (_: Throwable) {
@@ -377,7 +438,7 @@ object LiveNotifier {
   private fun applyLiveUpdate(context: Context, builder: Notification.Builder, live: Live, remaining: Long) {
     val total = live.totalMs.coerceAtLeast(1L)
     val done = ((total - remaining).coerceIn(0L, total) * 1000L / total).toInt()
-    if (!applyMetricStyle(builder, live, remaining)) {
+    if (!applyMetricStyle(context, builder, live, remaining)) {
       try {
         val style = Notification.ProgressStyle()
           .setStyledByProgress(true)

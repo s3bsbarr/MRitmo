@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.12.3",
+    "date": "2026-12-13",
+    "title": "Tu día y tu personaje en la Now Bar.",
+    "items": [
+      "Con Android 17 el tiempo ya no sale dos veces: queda solo la cuenta regresiva grande.",
+      "Al lado del tiempo aparece el % de tu día, para ver cuánto llevas sin abrir la app.",
+      "El ícono de la notificación es tu personaje, en el estado de tu día: dormido, sentado, de pie o con los brazos arriba."
+    ]
+  },
+
+  {
     "version": "1.12.2",
     "date": "2026-12-13",
     "title": "Tiempo grande en la Now Bar y Foco sencillo.",

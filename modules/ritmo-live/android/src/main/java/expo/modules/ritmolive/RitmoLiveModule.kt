@@ -75,6 +75,11 @@ class RitmoLiveModule : Module() {
       LiveNotifier.cancel(context)
     }
 
+    /** 1.12.3: day % and the character for the Now Bar; used by the next start/pause. */
+    Function("setExtras") { dayPercent: Int, rows: String, light: String, dark: String ->
+      LiveNotifier.setExtras(context, dayPercent, rows, light, dark)
+    }
+
     /** 1.12: "card" (MRitmo's own card, default) or "system" (Live Update: chip + Now Bar). */
     Function("getStyle") {
       if (LiveNotifier.cardStyle(context)) "card" else "system"

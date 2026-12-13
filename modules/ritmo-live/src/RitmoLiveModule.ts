@@ -19,6 +19,8 @@ declare class RitmoLiveModule extends NativeModule<{}> {
   start(title: string, endsAt: number, totalMs: number): void;
   pause(title: string, remainingMs: number, totalMs: number): void;
   stop(): void;
+  /** 1.12.3: day % (second metric) and the character (large icon) for the next start/pause. Rows joined by \n; colors as "O=#0A0A0B,C=#FFFFFF". */
+  setExtras(dayPercent: number, rows: string, lightColors: string, darkColors: string): void;
   /** 1.12: how the focus notification looks. system = Live Update, chip + Now Bar (default); card = MRitmo's own card in the notification. */
   getStyle(): 'card' | 'system';
   setStyle(style: 'card' | 'system'): void;

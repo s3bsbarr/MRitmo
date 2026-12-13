@@ -36,7 +36,7 @@ export async function loadSnapshot(): Promise<Snapshot> {
  */
 export async function resyncAll(snap?: Snapshot, opts: { immediate?: boolean } = {}) {
   const s = snap ?? (await loadSnapshot());
-  syncFocus(s.focus, s.tasks);
+  syncFocus(s.focus, s.tasks, s.settings.gender);
   if (opts.immediate && Platform.OS === 'android') {
     const { updateAllWidgets } = require('./widgets/update') as typeof import('./widgets/update');
     await updateAllWidgets().catch(() => {});

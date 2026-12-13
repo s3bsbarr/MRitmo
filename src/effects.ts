@@ -24,6 +24,8 @@ import {
   tasksForDay,
 } from './data';
 import { formatMinutes } from './format';
+import { moodFor } from './avatar/mood';
+import { SPRITE_COLORS, SPRITES } from './avatar/sprites';
 
 const native = Platform.OS !== 'web';
 const isAndroid = Platform.OS === 'android';
@@ -180,11 +182,29 @@ async function hasPermission() {
 
 /* ─── Live focus notification ─────────────────────────────────────────────── */
 
-export function syncFocus(focus: FocusState, tasks: Task[]) {
+const colorsArg = (c: Record<string, string>) =>
+  Object.entries(c)
+    .map(([k, v]) => `${k}=${v}`)
+    .join(',');
+
+export function syncFocus(focus: FocusState, tasks: Task[], gender: Settings['gender'] = 'm') {
   if (!native) return;
   const task = tasks.find((t) => t.id === focus.taskId && !t.done) ?? null;
   const remaining = task ? remainingOf(focus) : 0;
   const total = focus.total ?? (task ? task.minutes * 60_000 : 0);
+  // 1.12.3: the Now Bar shows the day's % next to the countdown and the character as the icon.
+  if (task) {
+    try {
+      const day = progressOf(tasksForDay(tasks, dayKey()));
+      const mood = moodFor(day.ratio, day.total > 0);
+      RitmoLive?.setExtras(
+        Math.round(day.ratio * 100),
+        SPRITES[gender][mood].join('\n'),
+        colorsArg(SPRITE_COLORS.light),
+        colorsArg(SPRITE_COLORS.dark),
+      );
+    } catch {}
+  }
   try {
     if (task && focus.endsAt !== null && remaining > 0) RitmoLive?.start(task.title, focus.endsAt, total);
     else if (task && focus.started && remaining > 0) RitmoLive?.pause(task.title, remaining, total);
