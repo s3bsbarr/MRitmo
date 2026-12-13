@@ -1,6 +1,6 @@
 # MRitmo — contexto del proyecto
 
-> Documento vivo. Se actualiza con cada versión. Última versión descrita: **1.12.1** (13 dic 2026).
+> Documento vivo. Se actualiza con cada versión. Última versión descrita: **1.12.2** (13 dic 2026).
 > Repositorio: github.com/s3bsbarr/MRitmo · Descargas: pestaña Releases (v1.2, v1.3, v1.4…).
 
 ## 1. Qué es MRitmo
@@ -288,3 +288,10 @@ Notas para quien construye:
 - **Por qué:** Sebas probó la tarjeta en la notificación (se ve bien: anillo, tiempo grande, botones) pero al no ser Live Update se perdió la Now Bar y el chip. Su decisión: **necesita la Now Bar** en su S24; la tarjeta queda solo como opción.
 - **Cambios:** el estilo por defecto pasa a `system` (Live Update: chip + Now Bar); `card` solo si se elige en Configuración → Temporizador en vivo (selector Now Bar | Tarjeta). En estilo sistema, mientras corre, el texto dice "Termina 9:44 a. m." en vez de "Foco en curso" (la hora de fin es lo único que el cronómetro pequeño del sistema no dice). La barra y el acento siguen en la tinta según el modo.
 - **Límite que no cambia:** Android no deja meter un diseño propio en la Now Bar. El tiempo grande en la Now Bar llega con Android 17 / One UI 9 (`MetricStyle`, ya implementado desde la 1.7). Alternativa descartada por ahora: una isla flotante propia con permiso de superposición (no sale en la pantalla de bloqueo y no reemplaza la Now Bar).
+
+## 1.12.2 · Foco sencillo otra vez (13 dic 2026)
+
+- **Decisión de Sebas:** la tarjeta de la 1.11 en Foco no le convenció; prefiere el Foco sencillo de antes. La idea original era ver ese estilo en la Now Bar, y Android 16 no lo permite. Se queda con la Now Bar del sistema.
+- **Cambios:** `src/screens/Focus.tsx` y `src/components/FocusFull.tsx` vuelven exactamente a la 1.10 (título, número grande, barra, Pausar/Seguir, Terminé, 5 min, Cambiar de tarea; pantalla completa negro sobre blanco con +5 min / Pausar / Terminé). Se eliminaron `src/components/TimerCard.tsx` y la dependencia `react-native-svg`.
+- **Arreglo de Android 17 (el más importante):** Sebas ya tiene **One UI 9 (Android 17)** en el S24, pero la Now Bar seguía mostrando la barra de Android 16. Causa: la reflexión buscaba el constructor `Metric(MetricValue, String)` y el real es `Metric(MetricValue, CharSequence)` (también existe uno con `int semanticStyle`); al fallar, caía en silencio a ProgressStyle. Corregido, y además `setCriticalMetric(0)` para que el chip muestre la cuenta regresiva. Firmas confirmadas en la referencia oficial (dic 2026): `TimeDifference.forTimer(Instant|long, int)`, `forPausedTimer(Duration, int)`, `FORMAT_ADAPTIVE = 1`, `FORMAT_CHRONOMETER = 2`. Verificar en Configuración → Temporizador en vivo → Plantilla: debe decir "Números grandes".
+- **Se conserva:** Now Bar por defecto con "Termina h:mm" y barra en la tinta (1.12.1); la tarjeta nativa en la notificación como opción en Configuración (1.12), con `ACTION.cancel`.

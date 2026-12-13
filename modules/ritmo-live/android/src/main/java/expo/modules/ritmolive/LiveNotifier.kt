@@ -356,9 +356,16 @@ object LiveNotifier {
           .invoke(null, Duration.ofMillis(remaining), format)
       }
       val label = if (live.endsAt != null) "Quedan" else "En pausa"
-      val metric = metricCls.getConstructor(valueCls, String::class.java).newInstance(value, label)
+      // The label is a CharSequence (looking it up as String made this fail until 1.12.2,
+      // so Android 17 phones fell back to the progress bar).
+      val metric = metricCls.getConstructor(valueCls, CharSequence::class.java).newInstance(value, label)
       val style = styleCls.getConstructor().newInstance()
       styleCls.getMethod("addMetric", metricCls).invoke(style, metric)
+      // The countdown is the metric the status-bar chip should show.
+      try {
+        styleCls.getMethod("setCriticalMetric", Int::class.javaPrimitiveType).invoke(style, 0)
+      } catch (_: Throwable) {
+      }
       builder.setStyle(style as Notification.Style)
       lastStyle = "metric"
       true

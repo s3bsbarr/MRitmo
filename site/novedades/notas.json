@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.12.2",
+    "date": "2026-12-13",
+    "title": "Tiempo grande en la Now Bar y Foco sencillo.",
+    "items": [
+      "La pestaña Foco y la pantalla completa vuelven al diseño de antes: el nombre de la tarea, el tiempo grande, la barra y los botones Pausar, Terminé, 5 min y Cambiar de tarea.",
+      "En teléfonos con Android 17 (One UI 9) la Now Bar por fin muestra la cuenta regresiva en grande. Un error hacía que siempre saliera la barra de Android 16.",
+      "El temporizador sigue en la barra de estado y en la Now Bar."
+    ]
+  },
+  {
     "version": "1.12.1",
     "date": "2026-12-13",
     "title": "La Now Bar vuelve por defecto.",
