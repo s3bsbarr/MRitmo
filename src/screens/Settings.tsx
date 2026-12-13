@@ -108,9 +108,9 @@ function LiveSection() {
   const [d, setD] = useState<LiveDiagnosis | null>(null);
   const [style, setStyle] = useState<'card' | 'system'>(() => {
     try {
-      return RitmoLive?.getStyle() ?? 'card';
+      return RitmoLive?.getStyle() ?? 'system';
     } catch {
-      return 'card';
+      return 'system';
     }
   });
   const refresh = () => {
@@ -165,8 +165,8 @@ function LiveSection() {
           ];
 
   const options: { key: 'card' | 'system'; label: string }[] = [
-    { key: 'card', label: 'Tarjeta' },
     { key: 'system', label: 'Now Bar' },
+    { key: 'card', label: 'Tarjeta' },
   ];
 
   return (

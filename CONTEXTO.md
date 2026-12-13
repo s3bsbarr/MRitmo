@@ -1,6 +1,6 @@
 # MRitmo — contexto del proyecto
 
-> Documento vivo. Se actualiza con cada versión. Última versión descrita: **1.12** (13 dic 2026).
+> Documento vivo. Se actualiza con cada versión. Última versión descrita: **1.12.1** (13 dic 2026).
 > Repositorio: github.com/s3bsbarr/MRitmo · Descargas: pestaña Releases (v1.2, v1.3, v1.4…).
 
 ## 1. Qué es MRitmo
@@ -282,3 +282,9 @@ Notas para quien construye:
 - **Código:** la construcción de la notificación pasó de `RitmoLiveModule.kt` a `LiveNotifier.kt` (objeto compartido por el módulo y el receptor; guarda el último estado en `ritmo_live`). Módulo: `getStyle()` / `setStyle('card' | 'system')`. JS: `ACTION.cancel = 'CANCEL'`.
 - **Nota de publicación:** el primer APK con este código salió por error con el número 1.11 (el cambio de versión no entró en ese commit) y reemplazó el APK de la 1.11; la 1.12 se publicó enseguida con el número correcto.
 - **Por verificar en el S24:** cómo encuadra One UI la vista propia (encabezado de MRitmo arriba, tarjeta, botones abajo), que el anillo no se vea deformado en las esquinas, la X con dos toques con la app cerrada, y el selector Now Bar (chip y barra visible en modo claro).
+
+## 1.12.1 · Now Bar por defecto (13 dic 2026)
+
+- **Por qué:** Sebas probó la tarjeta en la notificación (se ve bien: anillo, tiempo grande, botones) pero al no ser Live Update se perdió la Now Bar y el chip. Su decisión: **necesita la Now Bar** en su S24; la tarjeta queda solo como opción.
+- **Cambios:** el estilo por defecto pasa a `system` (Live Update: chip + Now Bar); `card` solo si se elige en Configuración → Temporizador en vivo (selector Now Bar | Tarjeta). En estilo sistema, mientras corre, el texto dice "Termina 9:44 a. m." en vez de "Foco en curso" (la hora de fin es lo único que el cronómetro pequeño del sistema no dice). La barra y el acento siguen en la tinta según el modo.
+- **Límite que no cambia:** Android no deja meter un diseño propio en la Now Bar. El tiempo grande en la Now Bar llega con Android 17 / One UI 9 (`MetricStyle`, ya implementado desde la 1.7). Alternativa descartada por ahora: una isla flotante propia con permiso de superposición (no sale en la pantalla de bloqueo y no reemplaza la Now Bar).

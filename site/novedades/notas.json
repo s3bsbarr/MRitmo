@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.12.1",
+    "date": "2026-12-13",
+    "title": "La Now Bar vuelve por defecto.",
+    "items": [
+      "El temporizador vuelve a salir en la barra de estado y en la Now Bar apenas inicias un foco, como antes de la 1.12.",
+      "La notificación ahora dice a qué hora termina el bloque, y la barra de progreso se ve también en modo claro.",
+      "La tarjeta grande en la notificación sigue disponible en Configuración → Temporizador en vivo → Tarjeta (con ella no hay Now Bar: Android no lo permite)."
+    ]
+  },
+  {
     "version": "1.12",
     "date": "2026-12-13",
     "title": "El temporizador también en la notificación.",

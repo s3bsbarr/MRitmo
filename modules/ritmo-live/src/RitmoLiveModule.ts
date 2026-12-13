@@ -19,7 +19,7 @@ declare class RitmoLiveModule extends NativeModule<{}> {
   start(title: string, endsAt: number, totalMs: number): void;
   pause(title: string, remainingMs: number, totalMs: number): void;
   stop(): void;
-  /** 1.12: how the focus notification looks. card = MRitmo's own card (default); system = Live Update (chip + Now Bar). */
+  /** 1.12: how the focus notification looks. system = Live Update, chip + Now Bar (default); card = MRitmo's own card in the notification. */
   getStyle(): 'card' | 'system';
   setStyle(style: 'card' | 'system'): void;
   diagnose(): LiveDiagnosis;

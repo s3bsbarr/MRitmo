@@ -29,12 +29,12 @@ import java.util.Calendar
  * in SharedPreferences and the notification can be rebuilt without the app.
  *
  * Two looks (1.12), chosen in Configuración → Temporizador en vivo:
- *  - "card" (default): MRitmo's own card, like Foco. Black card, task on top,
+ *  - "card" (optional): MRitmo's own card, like Foco. Black card, task on top,
  *    the time large (a system Chronometer, so it ticks with the app closed),
  *    pause / resume on the left, cancel on the right, the countdown as a ring
  *    around the card. A custom view cannot be a Live Update, so there is no
  *    status-bar chip or Now Bar in this mode.
- *  - "system": the Live Update (chip + Now Bar). Android 17: MetricStyle with
+ *  - "system" (default since 1.12.1, Sebas needs the Now Bar): the Live Update (chip + Now Bar). Android 17: MetricStyle with
  *    the countdown large. Android 16: ProgressStyle, where the system keeps the
  *    clock small in the header.
  */
@@ -56,7 +56,7 @@ object LiveNotifier {
 
   private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-  fun cardStyle(context: Context) = prefs(context).getString("style", "card") != "system"
+  fun cardStyle(context: Context) = prefs(context).getString("style", "system") == "card"
 
   fun setCardStyle(context: Context, card: Boolean) {
     prefs(context).edit().putString("style", if (card) "card" else "system").apply()
@@ -176,7 +176,8 @@ object LiveNotifier {
     if (live.endsAt != null) {
       remaining = (live.endsAt - now).coerceAtLeast(0L)
       builder
-        .setContentText("Foco en curso")
+        // The end time is the one thing the small system clock does not say.
+        .setContentText("Termina ${clockLabel(live.endsAt)}")
         .setWhen(live.endsAt)
         .setShowWhen(!card)
         .setUsesChronometer(!card)
