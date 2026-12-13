@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.11",
+    "date": "2026-12-13",
+    "title": "Un temporizador que se ve de lejos.",
+    "items": [
+      "En Foco, lo que estás haciendo aparece en una tarjeta: arriba el nombre de la tarea, en el centro el tiempo bien grande y abajo la hora a la que termina.",
+      "El borde de la tarjeta es la cuenta regresiva: la parte iluminada es el tiempo que te queda y se va apagando desde arriba.",
+      "A la izquierda, pausar o seguir; a la derecha, la X para cancelar el foco (se toca dos veces para que no pase por accidente, y la tarea queda pendiente).",
+      "La pantalla completa usa la misma tarjeta, con los números aún más grandes."
+    ]
+  },
+  {
     "version": "1.10",
     "date": "2026-12-13",
     "title": "Claude ya puede manejar tus tareas.",

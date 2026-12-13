@@ -6,8 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FocusFull } from '../components/FocusFull';
 import { NAV_HEIGHT } from '../components/NavBar';
 import { Press } from '../components/Press';
-import { ProgressBar } from '../components/ProgressBar';
-import { formatClock, formatShort } from '../format';
+import { TimerCard } from '../components/TimerCard';
+import { formatShort } from '../format';
 import { TasksApi } from '../store';
 import { radius, space, type, useTheme } from '../theme';
 
@@ -83,6 +83,14 @@ export function Focus({ api, focus, setFocus, full, onFull }: Props) {
     onFull(false);
   };
 
+  /** Stops the timer without completing: the task stays pending for later. */
+  const cancelFocus = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    firedFor.current = null;
+    setFocus(EMPTY);
+    onFull(false);
+  };
+
   const active = task !== null && !task.done;
 
   return (
@@ -115,65 +123,40 @@ export function Focus({ api, focus, setFocus, full, onFull }: Props) {
       </View>
 
       {task && !task.done ? (
-        <View style={{ flex: 1, justifyContent: 'center', paddingVertical: space.xxxl }}>
-          <Text style={[type.title, { color: c.text, textAlign: 'center' }]} numberOfLines={3}>
-            {task.title}
-          </Text>
-          <Text
-            style={[
-              type.display,
-              { fontSize: 76, lineHeight: 84, letterSpacing: -3, color: c.text, textAlign: 'center', marginTop: space.xl, fontVariant: ['tabular-nums'] },
-            ]}
-            accessibilityLiveRegion="polite"
-          >
-            {formatClock(remaining / 1000)}
-          </Text>
-          <View style={{ marginTop: space.xl, marginHorizontal: space.xl }}>
-            <ProgressBar ratio={totalMs === 0 ? 0 : 1 - remaining / totalMs} height={4} />
-          </View>
-          <Text style={[type.footnote, { color: c.textSecondary, textAlign: 'center', marginTop: space.md }]}>
-            {finished ? 'Tiempo cumplido.' : running ? 'En curso' : !focus.started ? `Bloque de ${formatShort(Math.round(totalMs / 60000))}` : 'En pausa'}
-          </Text>
+        <View style={{ flex: 1, justifyContent: 'center', paddingVertical: space.xxl, marginHorizontal: -space.sm }}>
+          <TimerCard
+            title={task.title}
+            remaining={remaining}
+            totalMs={totalMs}
+            running={running}
+            started={Boolean(focus.started)}
+            endsAt={focus.endsAt}
+            bg={c.scheme === 'light' ? c.ink : c.surface}
+            fg={c.scheme === 'light' ? c.inkOnInk : c.text}
+            border={c.scheme === 'light' ? undefined : c.separator}
+            onPrimary={startPause}
+            onDone={completeTask}
+            onCancel={cancelFocus}
+          />
 
-          <View style={{ flexDirection: 'row', gap: space.md, marginTop: space.xxl }}>
-            {!finished && (
+          <View style={{ flexDirection: 'row', gap: space.md, marginTop: space.xl, marginHorizontal: space.sm }}>
+            {(running || finished) && (
               <Press
-                onPress={startPause}
+                onPress={addFive}
                 accessibilityRole="button"
-                style={{ flex: 1, height: 56, borderRadius: radius.pill, backgroundColor: c.ink, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: space.sm }}
+                style={{ flex: 1, height: 54, borderRadius: radius.pill, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: space.sm }}
               >
-                <Ionicons name={running ? 'pause' : 'play'} size={18} color={c.inkOnInk} />
-                <Text style={[type.headline, { color: c.inkOnInk }]}>{running ? 'Pausar' : !focus.started ? 'Empezar' : 'Seguir'}</Text>
+                <Ionicons name="add" size={18} color={c.text} />
+                <Text style={[type.headline, { color: c.text }]}>5 min</Text>
               </Press>
             )}
             <Press
               onPress={completeTask}
               accessibilityRole="button"
-              style={{
-                flex: 1,
-                height: 56,
-                borderRadius: radius.pill,
-                backgroundColor: finished ? c.ink : c.surface,
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexDirection: 'row',
-                gap: space.sm,
-              }}
+              style={{ flex: 1, height: 54, borderRadius: radius.pill, backgroundColor: c.ink, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: space.sm }}
             >
-              <Ionicons name="checkmark" size={18} color={finished ? c.inkOnInk : c.text} />
-              <Text style={[type.headline, { color: finished ? c.inkOnInk : c.text }]}>Terminé</Text>
-            </Press>
-          </View>
-
-          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: space.xl, marginTop: space.xl }}>
-            {(running || finished) && (
-              <Press onPress={addFive} accessibilityRole="button" style={{ padding: space.sm, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Ionicons name="add-circle-outline" size={18} color={c.text} />
-                <Text style={[type.callout, { color: c.text }]}>5 min</Text>
-              </Press>
-            )}
-            <Press onPress={() => setFocus(EMPTY)} style={{ padding: space.sm }}>
-              <Text style={[type.callout, { color: c.textSecondary }]}>Cambiar de tarea</Text>
+              <Ionicons name="checkmark" size={18} color={c.inkOnInk} />
+              <Text style={[type.headline, { color: c.inkOnInk }]}>Terminé</Text>
             </Press>
           </View>
         </View>
@@ -226,6 +209,8 @@ export function Focus({ api, focus, setFocus, full, onFull }: Props) {
         onStartPause={startPause}
         onPlusFive={addFive}
         onDone={completeTask}
+        onCancel={cancelFocus}
+        endsAt={focus.endsAt}
       />
     </ScrollView>
   );

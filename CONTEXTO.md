@@ -1,6 +1,6 @@
 # MRitmo — contexto del proyecto
 
-> Documento vivo. Se actualiza con cada versión. Última versión descrita: **1.10** (13 dic 2026).
+> Documento vivo. Se actualiza con cada versión. Última versión descrita: **1.11** (13 dic 2026).
 > Repositorio: github.com/s3bsbarr/MRitmo · Descargas: pestaña Releases (v1.2, v1.3, v1.4…).
 
 ## 1. Qué es MRitmo
@@ -262,3 +262,12 @@ Notas para quien construye:
 - **Órdenes:** `add_task {id?, title, minutes?=30, day?=hoy, time? "HH:MM"}`, `update_task {id, title?, minutes?, day?, time?}`, `done_task {id}`, `delete_task {id}`, `add_habit {id?, title, time?}`, `delete_habit {id}`. Las aplicadas se borran a los 30 días (pg_cron `ritmo-inbox-cleanup`).
 - **Leer tus tareas:** Claude lee `user_state.data->'tasks'` (lo último respaldado) más las órdenes pendientes.
 - **Pendiente:** interruptor "Avisos de Claude" en Ajustes (hoy la preferencia `claude` existe en el servidor pero no tiene botón).
+
+## 1.11 · Temporizador en tarjeta (13 dic 2026)
+
+- **Qué cambió:** con una tarea en foco, la pestaña Foco muestra una tarjeta inspirada en el temporizador de iOS (referencia de Sebas): arriba el nombre de la tarea, en el centro el tiempo lo más grande que permite el ancho, a la izquierda Pausar / Seguir / Empezar (y Terminé cuando se acaba el tiempo) y a la derecha la X roja para cancelar. Debajo, la hora de fin con campanita ("8:30 a. m. · bloque de 45m"), "En pausa" o "Tiempo cumplido". Debajo de la tarjeta, las píldoras "5 min" y "Terminé". Desaparece "Cambiar de tarea": la X hace lo mismo.
+- **El borde es la cuenta regresiva:** trazo de 5 px dentro de la tarjeta (SVG, `react-native-svg` 15.15.4, versión de `bundledNativeModules`); lo iluminado es el tiempo que queda y se apaga en sentido horario desde arriba al centro. Al terminar, el borde queda completo.
+- **Cancelar:** primer toque arma (vibración de advertencia, el botón se pone rojo sólido y dice "Toca la X otra vez para cancelar"); el segundo cancela. Se desarma solo a los 3 s. Cancelar detiene el foco sin completar: la tarea sigue pendiente.
+- **Colores:** monocromo como siempre; tarjeta con la tinta en modo claro (negro en Blanco, `#18160F` en Crema) y con la superficie + borde fino en oscuro (Negro y Tinto). El rojo solo en la X (acción destructiva).
+- **Pantalla completa:** la misma tarjeta en disposición vertical (tiempo a todo el ancho, máx. 20 % de la altura; botones grandes abajo), sigue negro sobre blanco. Abajo, "5 min" y "Terminé".
+- **Código:** `src/components/TimerCard.tsx` (`layout: 'row' | 'stack'`), usado por `src/screens/Focus.tsx` y `src/components/FocusFull.tsx`. Se verificó con una vista previa web (react-native-web) en los cuatro tonos.
