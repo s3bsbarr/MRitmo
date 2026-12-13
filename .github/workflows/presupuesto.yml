@@ -66,7 +66,14 @@ jobs:
         working-directory: presupuesto/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon 2>&1 | tee ../build.log; exit ${PIPESTATUS[0]}
+          # Maven Central sometimes drops a download; retry before failing.
+          for i in 1 2 3; do
+            ./gradlew assembleRelease --no-daemon 2>&1 | tee ../build.log
+            [ "${PIPESTATUS[0]}" -eq 0 ] && exit 0
+            grep -qE "Could not (GET|resolve|get resource)|Connection reset|timed out" ../build.log || exit 1
+            echo "::warning::Fallo de red bajando dependencias (intento $i). Reintentando…"; sleep 20
+          done
+          exit 1
 
       - name: Report the error
         if: failure()
