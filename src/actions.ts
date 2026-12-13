@@ -92,6 +92,10 @@ export async function applyAction(action: string, payload: ActionPayload = {}, o
     case ACTION.pause:
       focus = pauseFocus(focus, now);
       break;
+    case ACTION.cancel:
+      // The task stays pending; only the timer goes away.
+      focus = emptyFocus;
+      break;
     case ACTION.plus5:
     case ACTION.plus15:
       if (current) focus = extendFocus(focus, (action === ACTION.plus5 ? 5 : 15) * 60_000, now);

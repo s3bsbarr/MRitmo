@@ -106,6 +106,13 @@ function TimedToggle({ label, detail, on, time, onToggle, onTime }: { label: str
 function LiveSection() {
   const { c } = useTheme();
   const [d, setD] = useState<LiveDiagnosis | null>(null);
+  const [style, setStyle] = useState<'card' | 'system'>(() => {
+    try {
+      return RitmoLive?.getStyle() ?? 'card';
+    } catch {
+      return 'card';
+    }
+  });
   const refresh = () => {
     try {
       setD(RitmoLive?.diagnose() ?? null);
@@ -119,37 +126,87 @@ function LiveSection() {
     return () => clearInterval(id);
   }, []);
 
+  const choose = (next: 'card' | 'system') => {
+    if (next === style) return;
+    Haptics.selectionAsync().catch(() => {});
+    setStyle(next);
+    try {
+      RitmoLive?.setStyle(next);
+    } catch {}
+    setTimeout(refresh, 300);
+  };
+
   const yes = (v: boolean | null | undefined, ok: string, no: string, unknown = '—') => (v === null || v === undefined ? unknown : v ? ok : no);
-  const rows: [string, string][] = d
-    ? d.sdk < 36
-      ? [['Android', `Versión ${d.sdk}: no tiene Live Updates`]]
-      : [
-          ['Permitido por el sistema', yes(d.canPost, 'Sí', 'No: actívalo abajo')],
-          ['Temporizador visible', d.active ? 'Sí' : 'No hay foco en curso'],
-          ['Cumple los requisitos', yes(d.promotable, 'Sí', 'No', d.active ? '—' : 'Inicia un foco')],
-          ['Promovido a Live Update', d.active ? yes(d.promoted, 'Sí', 'No') : '—'],
-          [
-            'Plantilla',
-            !d.active
-              ? d.sdk >= 37
-                ? 'Números grandes (Android 17)'
-                : 'Barra de progreso (Android 16)'
-              : d.style === 'metric'
-                ? 'Números grandes'
-                : d.style === 'progress'
-                  ? d.sdk >= 37
-                    ? 'Barra (falló la de números)'
-                    : 'Barra de progreso'
-                  : 'Estándar',
-          ],
-        ]
-    : [];
+  const rows: [string, string][] = !d
+    ? []
+    : style === 'card'
+      ? [['Temporizador visible', d.active ? 'Sí' : 'No hay foco en curso']]
+      : d.sdk < 36
+        ? [['Android', `Versión ${d.sdk}: no tiene Live Updates`]]
+        : [
+            ['Permitido por el sistema', yes(d.canPost, 'Sí', 'No: actívalo abajo')],
+            ['Temporizador visible', d.active ? 'Sí' : 'No hay foco en curso'],
+            ['Cumple los requisitos', yes(d.promotable, 'Sí', 'No', d.active ? '—' : 'Inicia un foco')],
+            ['Promovido a Live Update', d.active ? yes(d.promoted, 'Sí', 'No') : '—'],
+            [
+              'Plantilla',
+              !d.active
+                ? d.sdk >= 37
+                  ? 'Números grandes (Android 17)'
+                  : 'Barra de progreso (Android 16)'
+                : d.style === 'metric'
+                  ? 'Números grandes'
+                  : d.style === 'progress'
+                    ? d.sdk >= 37
+                      ? 'Barra (falló la de números)'
+                      : 'Barra de progreso'
+                    : 'Estándar',
+            ],
+          ];
+
+  const options: { key: 'card' | 'system'; label: string }[] = [
+    { key: 'card', label: 'Tarjeta' },
+    { key: 'system', label: 'Now Bar' },
+  ];
 
   return (
     <Section
       title="Temporizador en vivo"
-      note="Con un foco en curso, el temporizador debe aparecer en la barra de estado y en la Now Bar. En Android 17 (One UI 9) se expande con la cuenta regresiva en grande; al tocarlo se abre a pantalla completa. Si dice “No” en Promovido, envía una captura de esta sección."
+      note={
+        style === 'card'
+          ? 'Tarjeta: la notificación se ve como Foco, con el tiempo grande, pausar a la izquierda y cancelar a la derecha (dos toques). Android no deja que una notificación con diseño propio salga en la barra de estado ni en la Now Bar; para eso elige Now Bar.'
+          : 'Now Bar: el temporizador sale en la barra de estado y en la Now Bar, con el diseño del sistema. En Android 16 el sistema deja el tiempo pequeño; en Android 17 (One UI 9) lo muestra en grande. Si dice “No” en Promovido, envía una captura de esta sección.'
+      }
     >
+      <View style={{ flexDirection: 'row', backgroundColor: c.surface, borderRadius: radius.md, padding: 4, marginBottom: space.md }} accessibilityRole="radiogroup">
+        {options.map((o) => {
+          const active = style === o.key;
+          return (
+            <Press
+              key={o.key}
+              onPress={() => choose(o.key)}
+              scaleTo={0.96}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: active }}
+              style={{
+                flex: 1,
+                height: 40,
+                borderRadius: radius.sm,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: active ? c.bg : 'transparent',
+                shadowColor: '#000',
+                shadowOpacity: active ? 0.08 : 0,
+                shadowRadius: 6,
+                shadowOffset: { width: 0, height: 2 },
+                elevation: active ? 2 : 0,
+              }}
+            >
+              <Text style={[type.callout, { color: active ? c.text : c.textSecondary }]}>{o.label}</Text>
+            </Press>
+          );
+        })}
+      </View>
       <View style={{ backgroundColor: c.surface, borderRadius: radius.lg, overflow: 'hidden' }}>
         {rows.map(([label, value], i) => (
           <View
@@ -161,7 +218,7 @@ function LiveSection() {
               minHeight: 48,
               marginLeft: space.lg,
               paddingRight: space.lg,
-              borderBottomWidth: 1,
+              borderBottomWidth: style === 'card' && i === rows.length - 1 ? 0 : 1,
               borderBottomColor: c.separator,
             }}
           >
@@ -169,20 +226,22 @@ function LiveSection() {
             <Text style={[type.callout, { color: c.textSecondary, flexShrink: 1, textAlign: 'right', marginLeft: space.md }]}>{value}</Text>
           </View>
         ))}
-        <Press
-          onPress={() => {
-            try {
-              RitmoLive?.openPromotionSettings();
-            } catch {}
-          }}
-          scaleTo={0.99}
-          accessibilityRole="button"
-          style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: space.lg, gap: space.md }}
-        >
-          <Ionicons name="radio-outline" size={20} color={c.text} />
-          <Text style={[type.body, { color: c.text, flex: 1 }]}>Ajustes de Live Updates de MRitmo</Text>
-          <Ionicons name="chevron-forward" size={18} color={c.textTertiary} />
-        </Press>
+        {style === 'system' && (
+          <Press
+            onPress={() => {
+              try {
+                RitmoLive?.openPromotionSettings();
+              } catch {}
+            }}
+            scaleTo={0.99}
+            accessibilityRole="button"
+            style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: space.lg, gap: space.md }}
+          >
+            <Ionicons name="radio-outline" size={20} color={c.text} />
+            <Text style={[type.body, { color: c.text, flex: 1 }]}>Ajustes de Live Updates de MRitmo</Text>
+            <Ionicons name="chevron-forward" size={18} color={c.textTertiary} />
+          </Press>
+        )}
       </View>
     </Section>
   );

@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Lets Android 16+ promote the focus timer to a Live Update (status chip, Now Bar). Normal permission. -->
+  <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+  <application>
+    <!-- The X on the focus notification card (1.12): arm, then cancel. -->
+    <receiver android:name="expo.modules.ritmolive.RitmoLiveReceiver" android:exported="false" />
+  </application>
+</manifest>

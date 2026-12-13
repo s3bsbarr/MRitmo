@@ -4,7 +4,7 @@ export type LiveDiagnosis = {
   sdk: number;
   manufacturer: string;
   /** Template of the last timer: metric (Android 17, big countdown), progress (Android 16), standard or none. */
-  style?: 'metric' | 'progress' | 'standard' | 'none';
+  style?: 'card' | 'metric' | 'progress' | 'standard' | 'none';
   /** User/system allows Live Updates for MRitmo (Android 16+); null below 16. */
   canPost: boolean | null;
   /** The last timer notification met every Live Update requirement. */
@@ -19,6 +19,9 @@ declare class RitmoLiveModule extends NativeModule<{}> {
   start(title: string, endsAt: number, totalMs: number): void;
   pause(title: string, remainingMs: number, totalMs: number): void;
   stop(): void;
+  /** 1.12: how the focus notification looks. card = MRitmo's own card (default); system = Live Update (chip + Now Bar). */
+  getStyle(): 'card' | 'system';
+  setStyle(style: 'card' | 'system'): void;
   diagnose(): LiveDiagnosis;
   openPromotionSettings(): void;
   /** Opens the email app's inbox. Throws when the phone has none. */

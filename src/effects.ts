@@ -58,6 +58,8 @@ export const ACTION = {
   plus15: 'PLUS15',
   done: 'DONE',
   pause: 'PAUSE',
+  /** 1.12: the X on the notification card (after its second tap): stop without completing. */
+  cancel: 'CANCEL',
   start: 'START',
   startTask: 'START_TASK',
   snooze: 'SNOOZE15',
