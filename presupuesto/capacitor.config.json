@@ -1,0 +1,12 @@
+{
+  "appId": "com.sebas.presupuesto",
+  "appName": "MPresupuesto",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#ffffff"
+  },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "native", "initialViewportFitValueHint": "cover" },
+    "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#ffffff", "showSpinner": false }
+  }
+}

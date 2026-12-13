@@ -11,6 +11,8 @@ on:
       - 'site/**'
       - 'tools/web-build.mjs'
       - '.github/workflows/web.yml'
+      - 'presupuesto/www/**'
+      - 'presupuesto/web/**'
   workflow_dispatch:
 
 permissions:
@@ -26,6 +28,14 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
+
+      # MPresupuesto (presupuesto/www) is served at mritmo.com/presupuesto.
+      - name: Add MPresupuesto to the site
+        run: |
+          rm -rf site/presupuesto && mkdir -p site/presupuesto
+          cp -r presupuesto/www/. site/presupuesto/
+          cp presupuesto/web/.htaccess site/presupuesto/.htaccess
+          test -f site/presupuesto/index.html
 
       - name: Check the site
         run: |

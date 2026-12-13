@@ -17,6 +17,8 @@ on:
       - 'tools/site-pages.py'
       - 'tools/og-image.py'
       - 'tools/pages/**'
+      - 'presupuesto/**'
+      - '.github/workflows/presupuesto.yml'
   workflow_dispatch:
 
 permissions:
