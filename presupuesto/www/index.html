@@ -800,6 +800,10 @@ function drawAcct(){
   $('#acct').innerHTML=rows.map(r=>`<div class="insc" style="padding:10px 0;border-top:1px solid var(--sep)">${E(r[0],34)}<div><b>${esc(r[1])}</b><span>${r[3]?r[2]:esc(r[2])}</span></div></div>`).join('').replace('border-top:1px solid var(--sep)','border-top:0')
     +(IS_ART?'':'<button class="btn2" id="logout" style="width:100%;margin:6px 0 10px">Cerrar sesión</button>');
   const lo=$('#logout');if(lo)lo.onclick=async()=>{try{await sb.auth.signOut()}catch(e){}location.reload()};
+  if(IS_ART)(async()=>{try{const d=await window.claude.use('desktop');const s=await d?.install?.state?.();
+    if(s==='available'||s==='installed'){const b=document.createElement('button');b.className='btn2';b.style.cssText='width:100%;margin:6px 0 10px';
+      b.textContent=s==='installed'?'Abrir la app de escritorio':'Instalar como app en este computador';
+      b.onclick=()=>{try{s==='installed'?d.install.open?.():d.install.request()}catch(e){}};$('#acct').appendChild(b)}}catch(e){}})();
 }
 function startWith(uid){
   uidCur=uid;const c=LS.get('mp.cache.'+uid,null);
