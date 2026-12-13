@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, Session } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 import { applySyncState, loadMeta, loadSyncState, mergeState, saveMeta, SyncState } from './data';
+import { applyInbox } from './inbox';
 
 // Publishable key: designed to ship inside apps. Access is enforced by Row Level Security.
 const SUPABASE_URL = 'https://qehkinjwkpfmmmyxqjxm.supabase.co';
@@ -213,20 +214,24 @@ export function syncNow(): Promise<SyncResult> {
       if (!session) return { ok: false, reason: 'signed-out' };
       const userId = session.user.id;
 
+      // 1.10: first apply what Claude left in the inbox, as if you had done it here.
+      const fromClaude = await applyInbox(supabase, userId);
+
       const local = await loadSyncState();
       const { data: row, error } = await supabase.from('user_state').select('data').eq('user_id', userId).maybeSingle();
       if (error) throw error;
 
       const remote = (row?.data ?? null) as SyncState | null;
       const merged = remote ? mergeState(local, { ...remote, updatedAt: remote.updatedAt ?? 0 }) : local;
-      const changedLocal = JSON.stringify([merged.tasks, merged.habits, merged.settings]) !== JSON.stringify([local.tasks, local.habits, local.settings]);
+      const changedLocal =
+        fromClaude > 0 || JSON.stringify([merged.tasks, merged.habits, merged.settings]) !== JSON.stringify([local.tasks, local.habits, local.settings]);
 
       // If you edited something while we waited on the network, keep your edit
       // and merge again on the next pass instead of overwriting it.
       const metaNow = await loadMeta();
       if (metaNow.updatedAt !== local.updatedAt) {
         scheduleSync(undefined, 1500);
-        return { ok: true, state: local, changedLocal: false };
+        return { ok: true, state: local, changedLocal: fromClaude > 0 };
       }
 
       if (changedLocal) await applySyncState(merged);

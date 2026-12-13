@@ -10,6 +10,7 @@
  * Adding a new kind = one entry in MESSAGES (+ its push_enqueue in a trigger).
  * 1.7: habit_invite, habit_accepted, habit_nudge (preference "habits").
  * 1.8: room_invite (preference "friends").
+ * 1.10: claude_task (preference "claude"): Claude changed your tasks from a chat.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -84,7 +85,43 @@ const MESSAGES: Record<string, (c: Claim) => Message> = {
     channelId: 'ritmo_friends',
     categoryId: 'ritmo_shared_nudge',
   }),
+  // 1.10: Claude dejó una orden en ritmo_inbox. El celular la aplica al sincronizar.
+  claude_task: (c) => {
+    const op = typeof c.payload?.op === 'string' ? c.payload.op : 'add_task';
+    const t = typeof c.payload?.title === 'string' && c.payload.title ? `«${c.payload.title}»` : '';
+    const time = typeof c.payload?.time === 'string' && /^\d{1,2}:\d{2}$/.test(c.payload.time) ? c.payload.time : '';
+    const day = typeof c.payload?.day === 'string' ? c.payload.day : '';
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date());
+    const when = [day && day !== today ? fmtDay(day) : '', time ? `a las ${fmtTime(time)}` : ''].filter(Boolean).join(' ');
+    const titles: Record<string, string> = {
+      add_task: 'Claude agregó una tarea',
+      update_task: 'Claude cambió una tarea',
+      done_task: 'Claude marcó una tarea como hecha',
+      delete_task: 'Claude quitó una tarea',
+      add_habit: 'Claude agregó un hábito',
+      delete_habit: 'Claude quitó un hábito',
+    };
+    return {
+      pref: 'claude',
+      title: titles[op] ?? 'Claude actualizó MRitmo',
+      body: [t, when].filter(Boolean).join(' · ') || 'Abre MRitmo para verlo.',
+      url: 'ritmo://hoy',
+      channelId: 'ritmo_tasks_v2',
+    };
+  },
 };
+
+function fmtTime(hm: string) {
+  const [h, m] = hm.split(':').map(Number);
+  const h12 = ((h + 11) % 12) + 1;
+  return `${h12}:${String(m).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}`;
+}
+
+function fmtDay(day: string) {
+  const [y, mo, d] = day.split('-').map(Number);
+  if (!y || !mo || !d) return '';
+  return new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(y, mo - 1, d)));
+}
 
 function serviceKey() {
   try {
@@ -157,6 +194,14 @@ Deno.serve(async (req) => {
     priority: 'high',
     ttl: 60 * 60 * 24,
   }));
+  // 1.10: with the app closed, only a data-only push wakes MRitmo's background task.
+  // For Claude's orders send one too, so the phone applies them (and schedules the
+  // reminder) without anyone opening the app.
+  if (claim.kind === 'claude_task') {
+    for (const to of tokens) {
+      messages.push({ to, data: { kind: claim.kind, silent: true }, priority: 'high', ttl: 60 * 60 * 24, _contentAvailable: true } as unknown as (typeof messages)[number]);
+    }
+  }
 
   const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
   const expoToken = Deno.env.get('EXPO_ACCESS_TOKEN');
@@ -182,9 +227,10 @@ Deno.serve(async (req) => {
     if (t.status === 'ok') ok++;
     else {
       problems.push(t.details?.error ?? t.message ?? 'error');
-      if (t.details?.error === 'DeviceNotRegistered') dead.push(tokens[i]);
+      const token = messages[i]?.to;
+      if (t.details?.error === 'DeviceNotRegistered' && token && !dead.includes(token)) dead.push(token);
     }
   });
-  await finish(id, `ok ${ok}/${tokens.length}${problems.length ? ` · ${[...new Set(problems)].join(', ')}` : ''}`, dead);
-  return json({ ok: true, sent: ok, of: tokens.length });
+  await finish(id, `ok ${ok}/${messages.length}${problems.length ? ` · ${[...new Set(problems)].join(', ')}` : ''}`, dead);
+  return json({ ok: true, sent: ok, of: messages.length });
 });

@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.10",
+    "date": "2026-12-13",
+    "title": "Claude ya puede manejar tus tareas.",
+    "items": [
+      "Desde un chat con Claude puedes pedirle que agregue, cambie, mueva, marque como hecha o quite una tarea, o que te cree un hábito. Aparece en MRitmo en segundos, con su recordatorio.",
+      "Con la app abierta el cambio llega en vivo. Con la app cerrada te llega una notificación y MRitmo lo aplica solo, así el recordatorio suena aunque no la abras.",
+      "Claude nunca escribe encima de tu respaldo: deja la orden y es tu celular el que la aplica, igual que si la hubieras hecho tú."
+    ]
+  },
+  {
     "version": "1.9.2",
     "date": "2026-10-15",
     "title": "Movimiento que te dice qué cambió.",

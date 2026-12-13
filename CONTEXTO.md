@@ -1,6 +1,6 @@
 # MRitmo — contexto del proyecto
 
-> Documento vivo. Se actualiza con cada versión. Última versión descrita: **1.9.2** (15 oct 2026).
+> Documento vivo. Se actualiza con cada versión. Última versión descrita: **1.10** (13 dic 2026).
 > Repositorio: github.com/s3bsbarr/MRitmo · Descargas: pestaña Releases (v1.2, v1.3, v1.4…).
 
 ## 1. Qué es MRitmo
@@ -252,3 +252,13 @@ Notas para quien construye:
 - La app **no** usa Expo Router (AGENTS.md lo menciona de forma genérica): la navegación es por pestañas en `App.tsx`.
 - `npx expo install` no funciona desde el entorno de construcción (sin acceso a la API de Expo): se instala con npm usando la versión de `expo/bundledNativeModules.json`.
 - Las migraciones se prueban contra un Postgres local con stubs de `auth`, `net` y `cron` antes de subirlas.
+
+
+## 1.10 · Claude maneja tus tareas (13 dic 2026)
+
+- **Qué hace:** desde claude.ai (conector de Supabase) Claude agrega, cambia, mueve, marca como hecha o quita tareas, y crea o quita hábitos.
+- **Cómo, sin romper la sincronización:** Claude no escribe en `user_state` (el respaldo es un solo documento con pull → merge → push y un push del celular podría pisar su cambio). Deja órdenes en `public.ritmo_inbox` (`op` + `item` jsonb; migración `20261213000100_ritmo_1_10_claude.sql`). El celular las aplica en `src/inbox.ts` al empezar cada sincronización (`syncNow`), las guarda como cambios locales y las marca `applied_at` + `result` (`ok`, `ya existía`, `no existe`…). Aplicarlas dos veces no duplica nada (todo va por id; una tarea sin id toma `claude<id de la orden>`).
+- **Cuándo llegan:** con la app abierta, en vivo (canal Realtime `ritmo-inbox` en `App.tsx`); al volver a la app, por la sincronización normal; con la app cerrada, por push: un trigger encola `claude_task` (preferencia `claude`) y la función `push` manda la notificación visible más un push solo-datos que despierta la tarea en segundo plano de `index.ts`, que sincroniza y re-planea recordatorios sin abrir la app.
+- **Órdenes:** `add_task {id?, title, minutes?=30, day?=hoy, time? "HH:MM"}`, `update_task {id, title?, minutes?, day?, time?}`, `done_task {id}`, `delete_task {id}`, `add_habit {id?, title, time?}`, `delete_habit {id}`. Las aplicadas se borran a los 30 días (pg_cron `ritmo-inbox-cleanup`).
+- **Leer tus tareas:** Claude lee `user_state.data->'tasks'` (lo último respaldado) más las órdenes pendientes.
+- **Pendiente:** interruptor "Avisos de Claude" en Ajustes (hoy la preferencia `claude` existe en el servidor pero no tiene botón).

@@ -234,6 +234,24 @@ export default function App() {
     checkForUpdate().then(setRelease);
   }, [ready]);
 
+  // 1.10: with the app open, an order from Claude (ritmo_inbox) applies within a second.
+  // Android drops this connection in the background; returning to the app syncs anyway.
+  useEffect(() => {
+    if (!ready || !account.email) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const channel = supabase
+      .channel('ritmo-inbox')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ritmo_inbox' }, () => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => runSync(), 400);
+      })
+      .subscribe();
+    return () => {
+      if (timer) clearTimeout(timer);
+      supabase.removeChannel(channel);
+    };
+  }, [ready, account.email, runSync]);
+
   // Back up a few seconds after any change, when signed in.
   useEffect(() => {
     if (!ready || !account.email) return;
@@ -336,6 +354,8 @@ export default function App() {
       receivedSub = Notifications.addNotificationReceivedListener((n) => {
         const kind = (n.request.content.data as { kind?: string } | undefined)?.kind ?? '';
         if (/^(habit_|friend_|room_)/.test(kind)) refreshSocial();
+        // 1.10: Claude changed something from a chat: apply it now.
+        if (kind === 'claude_task') runSync();
       });
       Notifications.getLastNotificationResponseAsync()
         .then((r) => r && r.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER && route((r.notification.request.content.data as { url?: string })?.url))
@@ -347,7 +367,7 @@ export default function App() {
       notifSub?.remove();
       receivedSub?.remove();
     };
-  }, [route, reloadAll, refreshSocial]);
+  }, [route, reloadAll, refreshSocial, runSync]);
 
   // Light is white or cream, dark is black or tinto (1.9.1).
   const c = paletteFor(settings.theme, system === 'dark' ? 'dark' : 'light', settings.lightTone, settings.darkTone);
