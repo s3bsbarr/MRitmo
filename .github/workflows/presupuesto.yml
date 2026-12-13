@@ -41,6 +41,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
+          cache-dependency-path: presupuesto/android/**/*.gradle*
 
       - name: Locate Android SDK
         run: |
