@@ -1,6 +1,6 @@
 # MRitmo — contexto del proyecto
 
-> Documento vivo. Se actualiza con cada versión. Última versión descrita: **1.11** (13 dic 2026).
+> Documento vivo. Se actualiza con cada versión. Última versión descrita: **1.12** (13 dic 2026).
 > Repositorio: github.com/s3bsbarr/MRitmo · Descargas: pestaña Releases (v1.2, v1.3, v1.4…).
 
 ## 1. Qué es MRitmo
@@ -271,3 +271,14 @@ Notas para quien construye:
 - **Colores:** monocromo como siempre; tarjeta con la tinta en modo claro (negro en Blanco, `#18160F` en Crema) y con la superficie + borde fino en oscuro (Negro y Tinto). El rojo solo en la X (acción destructiva).
 - **Pantalla completa:** la misma tarjeta en disposición vertical (tiempo a todo el ancho, máx. 20 % de la altura; botones grandes abajo), sigue negro sobre blanco. Abajo, "5 min" y "Terminé".
 - **Código:** `src/components/TimerCard.tsx` (`layout: 'row' | 'stack'`), usado por `src/screens/Focus.tsx` y `src/components/FocusFull.tsx`. Se verificó con una vista previa web (react-native-web) en los cuatro tonos.
+
+## 1.12 · La tarjeta también en la notificación (13 dic 2026)
+
+- **Por qué:** Sebas vio que la notificación seguía igual (One UI 8.5): título, "Foco en curso", el tiempo pequeño en el encabezado y la barra vacía. Dos causas: (1) la barra de ProgressStyle y el acento estaban en blanco y en modo claro se perdían sobre el fondo blanco; (2) en Android 16 un Live Update lo dibuja el sistema y deja el cronómetro pequeño (decisión del 13 oct 2026).
+- **Solución:** dos estilos, en Configuración → Temporizador en vivo (selector Tarjeta | Now Bar, guardado en el teléfono en SharedPreferences `ritmo_live`, no en la nube):
+  - **Tarjeta (por defecto):** vista propia (`DecoratedCustomViewStyle`). Expandida (`res/layout/ritmo_live_card.xml`, 172 dp): tarjeta negra, título arriba, `Chronometer` del sistema en cuenta regresiva (58 sp, autoajuste 28–62 sp; corre solo con la app cerrada), círculo de pausar/seguir a la izquierda (acción `PAUSE`/`START`), X roja a la derecha, debajo campanita + hora de fin · bloque, y el anillo de cuenta regresiva como bitmap ALPHA_8 teñido de blanco (se redibuja cada 30 s). Colapsada (`ritmo_live_small.xml`): píldora negra con título y tiempo. Acciones del sistema: "+5 min" y "Terminé". **Sin chip ni Now Bar**: una vista propia no puede ser Live Update.
+  - **Now Bar:** lo de antes (ProgressStyle en 16, MetricStyle en 17), con el acento y la barra en la tinta según el modo del teléfono (negro en claro, blanco en oscuro).
+- **X de la notificación:** va a `RitmoLiveReceiver` (receptor propio del módulo, no exportado). Primer toque: guarda `armedUntil` (+3 s) y redibuja la X en rojo sólido con "Toca la X otra vez para cancelar"; se desarma sola (goAsync + Handler). Segundo toque: borra la notificación y manda `CANCEL` por el mismo camino de los botones del widget (`WIDGET_CLICK_LIVE_CANCEL` → `applyAction`), que deja `focus` vacío sin completar la tarea.
+- **Código:** la construcción de la notificación pasó de `RitmoLiveModule.kt` a `LiveNotifier.kt` (objeto compartido por el módulo y el receptor; guarda el último estado en `ritmo_live`). Módulo: `getStyle()` / `setStyle('card' | 'system')`. JS: `ACTION.cancel = 'CANCEL'`.
+- **Nota de publicación:** el primer APK con este código salió por error con el número 1.11 (el cambio de versión no entró en ese commit) y reemplazó el APK de la 1.11; la 1.12 se publicó enseguida con el número correcto.
+- **Por verificar en el S24:** cómo encuadra One UI la vista propia (encabezado de MRitmo arriba, tarjeta, botones abajo), que el anillo no se vea deformado en las esquinas, la X con dos toques con la app cerrada, y el selector Now Bar (chip y barra visible en modo claro).

@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.12",
+    "date": "2026-12-13",
+    "title": "El temporizador también en la notificación.",
+    "items": [
+      "La notificación del foco ahora es la misma tarjeta de Foco: el nombre de la tarea arriba, el tiempo grande corriendo solo, pausar o seguir a la izquierda y la X a la derecha. El borde muestra el tiempo que te queda.",
+      "La X de la notificación se toca dos veces: la primera se pone roja y te avisa, la segunda cancela el foco (la tarea queda pendiente).",
+      "Si prefieres el temporizador en la barra de estado y la Now Bar, elige Now Bar en Configuración → Temporizador en vivo. Ahí la barra de progreso ya se ve bien en modo claro."
+    ]
+  },
+  {
     "version": "1.11",
     "date": "2026-12-13",
     "title": "Un temporizador que se ve de lejos.",
