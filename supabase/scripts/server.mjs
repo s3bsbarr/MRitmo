@@ -90,6 +90,10 @@ async function auth() {
   const patch = {
     mailer_otp_length: 6,
     mailer_otp_exp: 3600,
+    // 1.13 "Cambiar correo": a code to the current address and another to the new one.
+    mailer_secure_email_change_enabled: true,
+    // 1.13 "Cambiar contraseña": with an old session, a new password needs the emailed code.
+    security_update_password_require_reauthentication: true,
   };
   // Supabase only allows custom templates with your own SMTP (free plan).
   if (hasSmtp) {

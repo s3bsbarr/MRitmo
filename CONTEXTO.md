@@ -1,6 +1,6 @@
 # MRitmo — contexto del proyecto
 
-> Documento vivo. Se actualiza con cada versión. Última versión descrita: **1.12.3** (13 dic 2026).
+> Documento vivo. Se actualiza con cada versión. Última versión descrita: **1.13** (13 dic 2026).
 > Repositorio: github.com/s3bsbarr/MRitmo · Descargas: pestaña Releases (v1.2, v1.3, v1.4…).
 
 ## 1. Qué es MRitmo
@@ -305,3 +305,13 @@ Notas para quien construye:
   - **Ícono grande = el personaje** en el estado del día (`moodFor`), dibujado en nativo píxel a píxel (×6, sin suavizado) con la paleta clara u oscura según el modo del teléfono. Solo en estilo Now Bar.
 - **Cómo llega:** `syncFocus(focus, tasks, gender)` calcula el % de hoy y el sprite y llama `RitmoLive.setExtras(dayPercent, rows, light, dark)` antes de `start`/`pause`; el nativo lo guarda en `ritmo_live`.
 - **No se puede:** negrilla o mover el número; en MetricStyle la letra, el grosor y la posición los pone el sistema. El único ajuste es `semanticStyle` (colorea la cifra), descartado para no romper el monocromo.
+
+## 1.13 · Cambiar correo y contraseña desde Configuración (13 dic 2026)
+
+- **Por qué:** Sebas no recordaba su contraseña y con la sesión iniciada no había cómo cambiarla ("Olvidé mi contraseña" solo estaba al iniciar sesión).
+- **Configuración → Cuenta:** filas nuevas "Cambiar correo" y "Cambiar contraseña" (con sesión), que abren `src/components/AccountEditSheet.tsx`.
+  - **Contraseña:** "Enviar código" → `supabase.auth.reauthenticate()` envía un código de 6 dígitos (plantilla `reauthentication`) → código + contraseña nueva → `updateUser({ password, nonce })`. No pide la contraseña actual.
+  - **Correo:** correo nuevo → `updateUser({ email }, { emailRedirectTo: 'ritmo://auth' })` → llega un código al correo actual y otro al nuevo (plantilla `email_change`) → `verifyOtp({ type: 'email_change' })` con cada uno; cada código se valida por separado (si uno falla no hay que repetir el otro). Al terminar, `refreshSession` + `getUser` y la app muestra el correo nuevo.
+- **Servidor (`server.mjs`, flujo "Servidor (Supabase)"):** `mailer_secure_email_change_enabled: true` (dos códigos) y `security_update_password_require_reauthentication: true` (con una sesión de más de 24 h, cambiar la contraseña exige el código). Con una sesión de menos de 24 h, Supabase no revisa el código.
+- **Mensajes:** "Ese código ya no sirve. Pide uno nuevo." (nonce), "Ese ya es tu correo…", "Ese correo ya lo usa otra cuenta de MRitmo."
+- **Ojo (Supabase):** si algún día se activa `mailer_autoconfirm`, Supabase se salta la doble confirmación del cambio de correo.

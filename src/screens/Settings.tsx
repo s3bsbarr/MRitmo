@@ -37,6 +37,8 @@ type Props = {
   onPushRetry: () => void;
   /** Opens "¿Eliminar tu cuenta?" (1.9). */
   onDeleteAccount: () => void;
+  /** Opens "Cambiar correo" / "Cambiar contraseña" (1.13). */
+  onEditAccount: (mode: 'email' | 'password') => void;
   /** Newest version on mritmo.com (1.9). */
   release: UpdateInfo | null;
   onCheckUpdate: () => Promise<void>;
@@ -507,6 +509,7 @@ export function SettingsScreen({
   push,
   onPushRetry,
   onDeleteAccount,
+  onEditAccount,
   release,
   onCheckUpdate,
   onPrivacyChanged,
@@ -586,6 +589,19 @@ export function SettingsScreen({
                   <Text style={[type.footnote, { color: c.textSecondary }]}>Sesión iniciada</Text>
                 </View>
               </View>
+              <Press onPress={() => onEditAccount('email')} scaleTo={0.99} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: space.lg, gap: space.md, borderBottomWidth: 1, borderBottomColor: c.separator }}>
+                <Ionicons name="mail-outline" size={20} color={c.text} />
+                <Text style={[type.body, { color: c.text, flex: 1 }]}>Cambiar correo</Text>
+                <Ionicons name="chevron-forward" size={18} color={c.textTertiary} />
+              </Press>
+              <Press onPress={() => onEditAccount('password')} scaleTo={0.99} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: space.lg, gap: space.md, borderBottomWidth: 1, borderBottomColor: c.separator }}>
+                <Ionicons name="key-outline" size={20} color={c.text} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[type.body, { color: c.text }]}>Cambiar contraseña</Text>
+                  <Text style={[type.footnote, { color: c.textSecondary }]}>Con un código a tu correo, sin la actual</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={c.textTertiary} />
+              </Press>
               <Press onPress={onSyncNow} disabled={account.syncing} scaleTo={0.99} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: space.lg, gap: space.md, borderBottomWidth: 1, borderBottomColor: c.separator }}>
                 <Ionicons name="cloud-upload-outline" size={20} color={c.text} />
                 <Text style={[type.body, { color: c.text, flex: 1 }]}>{account.syncing ? 'Respaldando…' : 'Respaldar ahora'}</Text>

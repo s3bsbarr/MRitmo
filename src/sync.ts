@@ -34,6 +34,8 @@ if (Platform.OS !== 'web') {
 }
 
 const MESSAGES: [RegExp, string][] = [
+  [/nonce|reauthenticat/i, 'Ese código ya no sirve. Pide uno nuevo.'],
+  [/same.*email|email.*same|new email.*current/i, 'Ese ya es tu correo. Escribe uno distinto.'],
   [/invalid login credentials/i, 'Correo o contraseña incorrectos.'],
   [/email not confirmed/i, 'Confirma tu correo con el enlace que te enviamos y vuelve a intentarlo.'],
   [/already registered|already exists/i, 'Ya existe una cuenta con ese correo. Inicia sesión.'],
@@ -175,6 +177,43 @@ export async function verifyEmailCode(email: string, code: string, kind: EmailCo
   const type = kind === 'recovery' ? 'recovery' : kind === 'signup' ? 'signup' : 'email';
   const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type });
   if (error) throw error;
+}
+
+/* ─── Change email or password from Configuración (1.13) ─────────────────── */
+
+/** Sends a 6-digit code to the account's email: proof that it's you, no old password needed. */
+export async function sendReauthCode() {
+  const { error } = await supabase.auth.reauthenticate();
+  if (error) throw error;
+}
+
+/** New password, confirmed with the code from sendReauthCode (the "nonce"). */
+export async function changePassword(password: string, code: string) {
+  const { error } = await supabase.auth.updateUser({ password, nonce: code.trim() });
+  if (error) throw error;
+}
+
+/**
+ * Starts the email change. With secure email change (set by the server flow),
+ * Supabase sends a code to the current address and another to the new one;
+ * the change happens once both are confirmed.
+ */
+export async function requestEmailChange(newEmail: string) {
+  const { error } = await supabase.auth.updateUser({ email: newEmail.trim().toLowerCase() }, { emailRedirectTo: AUTH_REDIRECT });
+  if (error) throw error;
+}
+
+/** Confirms one of the two email-change codes (current or new address). */
+export async function confirmEmailChange(email: string, code: string) {
+  const { error } = await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: 'email_change' });
+  if (error) throw error;
+}
+
+/** The address the account has right now, straight from the server (after a change). */
+export async function refreshAccountEmail(): Promise<string | null> {
+  await supabase.auth.refreshSession().catch(() => null);
+  const { data } = await supabase.auth.getUser();
+  return data.user?.email ?? null;
 }
 
 export async function updatePassword(password: string) {

@@ -14,6 +14,7 @@ import { AddSheet, Editing, NewItem } from './src/components/AddSheet';
 import { AuthSheet, AuthStep } from './src/components/AuthSheet';
 import { ConfirmRequest, ConfirmSheet } from './src/components/ConfirmSheet';
 import { DeleteAccountSheet } from './src/components/DeleteAccountSheet';
+import { AccountEditMode, AccountEditSheet } from './src/components/AccountEditSheet';
 import { UpdateBanner } from './src/components/UpdateBanner';
 import { BlurTargetContext } from './src/components/Glass';
 import { NavBar, Tab } from './src/components/NavBar';
@@ -58,6 +59,7 @@ export default function App() {
   const [focus, setFocusState] = useState<FocusState>(emptyFocus);
   const target = useRef<View>(null);
   const [account, setAccount] = useState<AccountInfo>({ email: null, syncing: false });
+  const [accountEdit, setAccountEdit] = useState<AccountEditMode | null>(null);
   const [authMode, setAuthMode] = useState<'signup' | 'signin' | null>(null);
   const [authStep, setAuthStep] = useState<AuthStep>('form');
   const [authError, setAuthError] = useState<string | null>(null);
@@ -514,6 +516,7 @@ export default function App() {
                   onSyncNow={runSync}
                   push={push}
                   onPushRetry={() => refreshPush(true)}
+                  onEditAccount={setAccountEdit}
                   onDeleteAccount={() => {
                     countOwnedRooms().then(setOwnedRooms).catch(() => {});
                     setDeleting(true);
@@ -564,6 +567,12 @@ export default function App() {
             />
             <ActionsSheet request={actions} onClose={() => setActions(null)} />
             <ConfirmSheet request={confirm} onClose={() => setConfirm(null)} />
+            <AccountEditSheet
+              mode={accountEdit}
+              email={account.email}
+              onClose={() => setAccountEdit(null)}
+              onEmailChanged={(email) => setAccount((a) => ({ ...a, email }))}
+            />
             <DeleteAccountSheet
               visible={deleting}
               email={account.email}

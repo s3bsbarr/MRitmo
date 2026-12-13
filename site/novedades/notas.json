@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.13",
+    "date": "2026-12-13",
+    "title": "Cambia tu correo o tu contraseña.",
+    "items": [
+      "En Configuración → Cuenta ahora puedes cambiar tu contraseña sin saber la actual: te enviamos un código a tu correo y eliges una nueva.",
+      "También puedes cambiar tu correo: te llega un código al correo actual y otro al nuevo, y el cambio se hace cuando confirmas los dos."
+    ]
+  },
+
+  {
     "version": "1.12.3",
     "date": "2026-12-13",
     "title": "Tu día y tu personaje en la Now Bar.",
