@@ -8,6 +8,11 @@ Presupuesto personal de Sebas con la misma cuenta de MRitmo (Supabase, proyecto 
 - **Dentro de Claude:** el mismo `index.html` publicado como artifact; detecta `window.claude` y usa el conector de Supabase (`execute_sql`).
 - **Datos:** tablas `fin_cfg`, `fin_tx`, `fin_fijos`, `fin_metas`, `fin_days` con RLS por `user_id` (`supabase/migrations/20261213000000_presupuesto_1_tablas.sql`). Lo que registra Claude desde un chat lleva `source = 'claude'`.
 
+## 1.2.1 · La captura sí arranca (14 dic 2026)
+
+- `BankCapture` quedaba en `null` en el APK: la app no carga `@capacitor/core` y el puente nativo (`native-bridge.js`) no trae `registerPlugin`. Por eso nunca se guardó la llave del celular (`fin_cfg.capture_hash` vacío), Ajustes decía "Actualiza la app" y no se capturó nada. Ahora llama al plugin con `Capacitor.nativePromise`.
+- `applyOutbox` ya no borra `rules`, la tasa ni `capture_hash` de la configuración mientras hay cambios sin enviar.
+
 ## 1.2 · Captura automática (13 dic 2026)
 
 - `android/app/src/main/java/com/sebas/presupuesto/BankListener.java`: `NotificationListenerService` que lee solo las notificaciones de apps de bancos (paquete contiene `bancodebogota`, `nequi`, `binance`, `bancolombia`, `todo1`) y los SMS que mencionan un banco, si hablan de plata. Las sube a `fin_capture` con `rpc/fin_capture_add` y la llave del celular (su sha256 vive en `fin_cfg.capture_hash`), y muestra "¿Qué fue esto?". Sin red quedan en cola (máx. 200).

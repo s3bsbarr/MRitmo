@@ -485,7 +485,7 @@ async function flush(){
 addEventListener('online',flush);
 function applyOutbox(){for(const op of outbox){
   const col=Object.keys(T).find(k=>T[k]===op.t);
-  if(op.t==='fin_cfg'){if(op.k==='up')st.cfg={name:op.row.name,income:op.row.income,cats:op.row.cats,budgets:op.row.budgets};continue}
+  if(op.t==='fin_cfg'){if(op.k==='up'){const r=op.row;st.cfg={name:r.name,income:r.income,cats:r.cats,budgets:r.budgets,rules:r.rules||{},rate_usd:r.rate_usd??null,rate_at:r.rate_at??null,capture_hash:r.capture_hash??null}}continue}
   if(!col)continue;const key=op.k==='up'?(op.row.id??op.row.day):op.key;
   st[col]=st[col].filter(x=>x.id!==key);if(op.k==='up')st[col].push(fromRow[col](op.row))}}
 
@@ -608,7 +608,11 @@ function learn(tx){
 function confirmTx(id,cat){const t=st.tx.find(x=>x.id===id);if(!t)return;const n={...t,pending:false};if(cat)n.cat=cat;put('tx',n);learn(n)}
 
 /* Llave de este celular para que el servicio de Android suba los avisos sin la sesión. */
-const BankCapture=IS_APK?window.Capacitor?.registerPlugin?.('BankCapture'):null;
+// 1.2.1: la app no carga @capacitor/core, así que window.Capacitor (el puente nativo) no trae
+// registerPlugin y BankCapture quedaba en null. Se llama al plugin directo con nativePromise.
+const CAP_METHODS=['status','setConfig','clearConfig','flush','openListenerSettings','openAppInfo','requestNotify'];
+const BankCapture=!IS_APK?null:window.Capacitor?.registerPlugin?window.Capacitor.registerPlugin('BankCapture')
+  :window.Capacitor?.nativePromise?Object.fromEntries(CAP_METHODS.map(m=>[m,(o={})=>window.Capacitor.nativePromise('BankCapture',m,o)])):null;
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 async function ensureCapture(){
   if(!BankCapture||!uidCur||!st.cfgRead)return;
