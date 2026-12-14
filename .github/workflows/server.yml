@@ -67,10 +67,13 @@ jobs:
           SMTP_SENDER_NAME: ${{ secrets.SMTP_SENDER_NAME }}
         run: node supabase/scripts/server.mjs auth
 
+      # Fixed version: "latest" asks GitHub's API (rate limit) and new majors
+      # change behaviour (v3 asks for confirmation before deploying).
       - uses: supabase/setup-cli@v1
         if: always() && steps.token.outputs.ok == 'true'
         with:
-          version: latest
+          version: 2.122.1
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Edge Functions
         if: always() && steps.token.outputs.ok == 'true'
@@ -80,9 +83,9 @@ jobs:
         run: |
           for dir in supabase/functions/*/; do
             fn=$(basename "$dir")
-            supabase functions deploy "$fn" --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api
+            supabase functions deploy "$fn" --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api --yes
             echo "- Función desplegada: \`$fn\`" >> "$GITHUB_STEP_SUMMARY"
           done
           if [ -n "$EXPO_ACCESS_TOKEN" ]; then
-            supabase secrets set EXPO_ACCESS_TOKEN="$EXPO_ACCESS_TOKEN" --project-ref "$SUPABASE_PROJECT_REF"
+            supabase secrets set EXPO_ACCESS_TOKEN="$EXPO_ACCESS_TOKEN" --project-ref "$SUPABASE_PROJECT_REF" --yes
           fi
