@@ -1,7 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="app_name">MPresupuesto</string>
-    <string name="title_activity_main">MPresupuesto</string>
-    <string name="package_name">com.sebas.presupuesto</string>
-    <string name="custom_url_scheme">com.sebas.presupuesto</string>
-</resources>
