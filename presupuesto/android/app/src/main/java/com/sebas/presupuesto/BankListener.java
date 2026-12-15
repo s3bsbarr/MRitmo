@@ -183,8 +183,22 @@ public class BankListener extends NotificationListenerService {
                     os.write(body.toString().getBytes(StandardCharsets.UTF_8));
                 }
                 int code = c.getResponseCode();
+                String reply = "";
+                if (code >= 200 && code < 300) {
+                    try (java.io.InputStream in = c.getInputStream()) {
+                        java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+                        byte[] chunk = new byte[256];
+                        int r;
+                        while ((r = in.read(chunk)) > 0 && buf.size() < 1024) buf.write(chunk, 0, r);
+                        reply = buf.toString("UTF-8").trim();
+                    } catch (Exception ignored) {
+                    }
+                }
                 c.disconnect();
                 if (code < 200 || code >= 300) break;
+                // 1.2.2: -1 = el servidor no reconoce la llave de este celular. Los avisos se quedan en cola
+                // hasta que la app vuelva a subir la llave (antes se perdían).
+                if ("-1".equals(reply)) break;
                 JSONArray rest = new JSONArray();
                 for (int i = batch.length(); i < q.length(); i++) rest.put(q.get(i));
                 q = rest;

@@ -495,14 +495,15 @@ function put(col,obj){
   queue({k:'up',t:T[col],row:toRow[col](obj)});
 }
 function del(col,id){st[ARR[col]]=st[ARR[col]].filter(x=>x.id!==id);render();saveCache();queue({k:'del',t:T[col],key:id})}
-function saveCfg(cfg){st.cfg=cfg;render();saveCache();queue({k:'up',t:'fin_cfg',row:{user_id:uidCur,name:cfg.name||'',income:cfg.income||0,cats:cfg.cats||[],budgets:cfg.budgets||{},rules:cfg.rules||{},rate_usd:cfg.rate_usd??null,rate_at:cfg.rate_at??null,capture_hash:cfg.capture_hash??null}})}
+// 1.2.2: lo que no venga en cfg se conserva (Ajustes borraba la llave de captura, las reglas y la tasa).
+function saveCfg(cfg){cfg={...(st.cfg||{}),...cfg};st.cfg=cfg;render();saveCache();queue({k:'up',t:'fin_cfg',row:{user_id:uidCur,name:cfg.name||'',income:cfg.income||0,cats:cfg.cats||[],budgets:cfg.budgets||{},rules:cfg.rules||{},rate_usd:cfg.rate_usd??null,rate_at:cfg.rate_at??null,capture_hash:cfg.capture_hash??null}})}
 function saveCache(){if(uidCur)LS.set('mp.cache.'+uidCur,{tx:st.tx,fijos:st.fijos,metas:st.metas,days:st.days,cfg:st.cfg})}
 async function reload(){
   try{const d=await API.load();
     st.tx=(d.tx||[]).map(fromRow.tx);st.fijos=(d.fijos||[]).map(fromRow.fijos);st.metas=(d.metas||[]).map(fromRow.metas);st.days=(d.days||[]).map(fromRow.days);
     st.cfg=d.cfg?{name:d.cfg.name,income:Number(d.cfg.income),cats:d.cfg.cats,budgets:d.cfg.budgets,rules:d.cfg.rules||{},rate_usd:d.cfg.rate_usd==null?null:Number(d.cfg.rate_usd),rate_at:d.cfg.rate_at||null,capture_hash:d.cfg.capture_hash||null}:null;
     applyOutbox();st.cfgRead=true;saveCache();
-    if(!loaded){loaded=true;clearTimeout(timer);ensureCapture()}if(!outbox.length)status('');render();
+    if(!loaded){loaded=true;clearTimeout(timer)}ensureCapture();if(!outbox.length)status('');render();
     processCaptures();
   }catch(e){console.warn(e);if(!loaded)status('No se pudieron cargar tus datos ('+(e?.message||e)+'). Reintentando…');setTimeout(reload,10000)}
 }
@@ -583,13 +584,16 @@ let capBusy=false;
 async function processCaptures(){
   if(capBusy||!db||!uidCur||!st.cfgRead)return;capBusy=true;
   try{
-    const rows=await capAPI.list();let added=0;
+    const rows=await capAPI.list();let added=0,moved=0;
     for(const c of rows){
       const p=parseCap(c);
       if(!p.amount){await capAPI.mark(c.id,'sin_monto');continue}
       let amount=p.amount,note=p.merch||c.app||'Movimiento';
       if(p.cur==='USD'){const r=await usdRate();amount=Math.round(p.amount*r);note=(p.merch||c.app)+' · '+p.amount+' USD'}
       const t0=Date.parse(c.posted_at)||Date.now();
+      // 1.2.2: traslado entre tus cuentas (sale de un banco y entra a otro por el mismo valor): no es gasto ni ingreso.
+      const pair=st.tx.find(t=>t.pending&&t.source==='auto'&&t.type!==p.type&&Math.abs(t.amount-amount)<=Math.max(1,amount*.005)&&Math.abs((t.created||0)-t0)<15*60e3&&(t.origin||'')!==(c.app||''));
+      if(pair){del('tx',pair.id);await capAPI.mark(c.id,'ignorado');moved++;continue}
       const dup=st.tx.find(t=>t.id!=='cap'+c.id&&t.type===p.type&&Math.abs(t.amount-amount)<=Math.max(1,amount*.005)&&Math.abs((t.created||0)-t0)<6*60e3&&(t.origin||'')!==(c.app||''));
       if(dup){await capAPI.mark(c.id,'duplicado',dup.id);continue}
       const d=new Date(t0);
@@ -597,7 +601,8 @@ async function processCaptures(){
       if(!st.tx.some(t=>t.id===tx.id)){put('tx',tx);added++}
       await capAPI.mark(c.id,'tx',tx.id);
     }
-    if(added&&loaded)toast(added===1?'Nuevo movimiento por clasificar':added+' movimientos por clasificar','receipt');
+    if(moved&&loaded)toast(moved===1?'Traslado entre tus cuentas: no cuenta como gasto':moved+' traslados entre tus cuentas: no cuentan como gasto','sparkles');
+    else if(added&&loaded)toast(added===1?'Nuevo movimiento por clasificar':added+' movimientos por clasificar','receipt');
   }catch(e){console.warn('captura',e)}
   finally{capBusy=false}
 }
@@ -614,20 +619,35 @@ const CAP_METHODS=['status','setConfig','clearConfig','flush','openListenerSetti
 const BankCapture=!IS_APK?null:window.Capacitor?.registerPlugin?window.Capacitor.registerPlugin('BankCapture')
   :window.Capacitor?.nativePromise?Object.fromEntries(CAP_METHODS.map(m=>[m,(o={})=>window.Capacitor.nativePromise('BankCapture',m,o)])):null;
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+let capKeyBusy=false;
 async function ensureCapture(){
-  if(!BankCapture||!uidCur||!st.cfgRead)return;
+  if(!BankCapture||!uidCur||!st.cfgRead||capKeyBusy)return;capKeyBusy=true;
   try{
+    // 1.2.2: la llave del celular se crea una sola vez; si el servidor perdió su huella, se vuelve a subir la misma.
     let secret=LS.get('mp.capsecret.'+uidCur,'');
-    const want=secret?hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret))):'';
-    if(!secret||!st.cfg||st.cfg.capture_hash!==want){
-      secret=hex(crypto.getRandomValues(new Uint8Array(32)).buffer);LS.set('mp.capsecret.'+uidCur,secret);
-      const h=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret)));
+    if(!secret){secret=hex(crypto.getRandomValues(new Uint8Array(32)).buffer);LS.set('mp.capsecret.'+uidCur,secret)}
+    const h=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret)));
+    if(!st.cfg||st.cfg.capture_hash!==h){
       saveCfg({...(st.cfg||{name:'',income:0,cats:CATS.map(({id,n,e})=>({id,n,e})),budgets:{}}),capture_hash:h});
       await new Promise(r=>setTimeout(r,1500)); // que el hash llegue antes que el primer envío
     }
     await BankCapture.setConfig({secret,url:SB_URL,key:SB_KEY});
+    BankCapture.flush().catch(()=>{});
   }catch(e){console.warn('llave captura',e)}
+  finally{capKeyBusy=false}
 }
+// 1.2.2: al tocar el aviso "¿Qué fue esto?" la app abre en Inicio, sube lo que esté en cola y muestra Por clasificar.
+async function openFromNotice(force){
+  if(!BankCapture)return;
+  let s=null;try{s=await BankCapture.status()}catch(e){}
+  if(!force&&!s?.fromNotice)return;
+  go('inicio');
+  try{await BankCapture.flush()}catch(e){}
+  for(let i=0;i<4;i++){await reload();if(st.tx.some(t=>t.pending))break;await new Promise(r=>setTimeout(r,1500))}
+  const el=$('#pend .pend');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
+  else toast('Aún no llega el movimiento. Te aparece aquí en cuanto suba.','receipt');
+}
+addEventListener('mpcaptura',()=>openFromNotice(true));
 async function capStatus(){try{return BankCapture?await BankCapture.status():null}catch(e){return null}}
 
 /* ---------- streak ---------- */
@@ -957,7 +977,7 @@ $('#suggest').addEventListener('click',()=>{
 });
 $('#addCat').addEventListener('click',()=>{draft.cats.push({id:'c'+uid(),n:'Nueva categoría',e:'star'});drawCfg();const ins=$('#crows').querySelectorAll('[data-cn]');ins[ins.length-1].select()});
 $('#cfgSave').addEventListener('click',()=>{draft.cats=draft.cats.map(c=>({...c,n:c.n.trim()||'Sin nombre'}));
-  saveCfg({name:draft.name.trim(),income:draft.income,cats:draft.cats,budgets:draft.budgets});$('#cfgS').close();toast('Ajustes guardados','sparkles')});
+  saveCfg({...st.cfg,name:draft.name.trim(),income:draft.income,cats:draft.cats,budgets:draft.budgets});$('#cfgS').close();toast('Ajustes guardados','sparkles')});
 $('#openCfg').addEventListener('click',openCfg);$('#openCfg2').addEventListener('click',openCfg);
 $('#toastBtn').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('#toast').classList.remove('on')});
 
@@ -998,7 +1018,7 @@ function drawAcct(){
 function startWith(uid){
   uidCur=uid;const c=LS.get('mp.cache.'+uid,null);
   if(c){st.tx=c.tx||[];st.fijos=c.fijos||[];st.metas=c.metas||[];st.days=c.days||[];st.cfg=c.cfg||null;st.cfgRead=true;render()}
-  db=API;drawAcct();reload();flush();
+  db=API;drawAcct();reload();flush();openFromNotice();
 }
 function loadScript(src){return new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s)})}
 (async()=>{
@@ -1014,7 +1034,7 @@ function loadScript(src){return new Promise((ok,ko)=>{const s=document.createEle
   sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'mpresupuesto.auth'}});
   const go=s=>{email=s.user.email||'';$('#login').classList.remove('on');startWith(s.user.id);
     for(const t of Object.values(T).concat('fin_cfg','fin_capture'))sb.channel('mp-'+t).on('postgres_changes',{event:'*',schema:'public',table:t,filter:'user_id=eq.'+s.user.id},soon).subscribe();
-    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){flush();soon();if(BankCapture){BankCapture.flush().catch(()=>{});drawAcct()}}})};
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){flush();soon();if(BankCapture){BankCapture.flush().catch(()=>{});drawAcct();openFromNotice()}}})};
   const{data:{session}}=await sb.auth.getSession();
   if(session){go(session);return}
   clearTimeout(timer);status('');$('#login').classList.add('on');

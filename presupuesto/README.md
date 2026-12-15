@@ -8,6 +8,13 @@ Presupuesto personal de Sebas con la misma cuenta de MRitmo (Supabase, proyecto 
 - **Dentro de Claude:** el mismo `index.html` publicado como artifact; detecta `window.claude` y usa el conector de Supabase (`execute_sql`).
 - **Datos:** tablas `fin_cfg`, `fin_tx`, `fin_fijos`, `fin_metas`, `fin_days` con RLS por `user_id` (`supabase/migrations/20261213000000_presupuesto_1_tablas.sql`). Lo que registra Claude desde un chat lleva `source = 'claude'`.
 
+## 1.2.2 · Los avisos sí llegan y el aviso abre Por clasificar (15 dic 2026)
+
+- Guardar en Ajustes mandaba la configuración sin `capture_hash` (ni reglas ni tasa) y borraba la llave del celular en el servidor. Desde ahí `fin_capture_add` respondía 0 y el APK daba los avisos por subidos y los borraba. Ahora `saveCfg` conserva lo que no cambia y la app vuelve a subir la huella de la llave en cada recarga si falta.
+- `fin_capture_add` devuelve -1 cuando no reconoce la llave, y el APK deja los avisos en cola hasta que la llave vuelva (migración `20261215000100`).
+- Tocar "¿Qué fue esto?" abre Inicio, sube lo que esté en cola y lleva a la tarjeta Por clasificar.
+- Un gasto en un banco y el mismo valor como ingreso en otro, con menos de 15 minutos de diferencia, se toma como traslado entre tus cuentas y no se anota.
+
 ## 1.2.1 · La captura sí arranca (14 dic 2026)
 
 - `BankCapture` quedaba en `null` en el APK: la app no carga `@capacitor/core` y el puente nativo (`native-bridge.js`) no trae `registerPlugin`. Por eso nunca se guardó la llave del celular (`fin_cfg.capture_hash` vacío), Ajustes decía "Actualiza la app" y no se capturó nada. Ahora llama al plugin con `Capacitor.nativePromise`.

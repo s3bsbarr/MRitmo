@@ -45,6 +45,10 @@ public class CapturePlugin extends Plugin {
         ret.put("notify", notify);
         ret.put("configured", !prefs().getString("secret", "").isEmpty());
         ret.put("queued", queued);
+        // 1.2.2: true una sola vez después de tocar el aviso "¿Qué fue esto?".
+        boolean fromNotice = prefs().getBoolean("from_notice", false);
+        if (fromNotice) prefs().edit().remove("from_notice").apply();
+        ret.put("fromNotice", fromNotice);
         call.resolve(ret);
     }
 
