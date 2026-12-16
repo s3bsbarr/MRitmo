@@ -49,6 +49,17 @@ public class CapturePlugin extends Plugin {
         boolean fromNotice = prefs().getBoolean("from_notice", false);
         if (fromNotice) prefs().edit().remove("from_notice").apply();
         ret.put("fromNotice", fromNotice);
+        // 1.2.3: versión instalada y rastro del lector, para ver desde la app (y el servidor) si está vivo.
+        try {
+            ret.put("version", ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName);
+        } catch (Exception ignored) {
+        }
+        JSObject d = new JSObject();
+        for (String k : new String[]{"connected_at", "disconnected_at", "seen_at", "seen_app", "skip", "reply", "reply_at"}) {
+            String v = prefs().getString("diag_" + k, null);
+            if (v != null) d.put(k, v);
+        }
+        ret.put("diag", d);
         call.resolve(ret);
     }
 
@@ -64,6 +75,17 @@ public class CapturePlugin extends Plugin {
         }
         prefs().edit().putString("secret", secret).putString("url", url).putString("key", key).apply();
         BankListener.flushAsync(getContext());
+        call.resolve();
+    }
+
+    /** 1.2.3: pide a Android que vuelva a conectar el lector de avisos si lo soltó. */
+    @PluginMethod
+    public void rebind(PluginCall call) {
+        try {
+            android.service.notification.NotificationListenerService.requestRebind(
+                    new android.content.ComponentName(getContext(), BankListener.class));
+        } catch (Throwable ignored) {
+        }
         call.resolve();
     }
 

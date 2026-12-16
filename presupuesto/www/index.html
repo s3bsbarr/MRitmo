@@ -423,7 +423,7 @@ const APK_URL='https://github.com/s3bsbarr/MRitmo/releases/download/presupuesto-
 const IS_ART=typeof window.claude?.use==='function'||/claude|anthropic/i.test(location.hostname);
 const IS_APK=!!window.Capacitor?.isNativePlatform?.();
 const T={tx:'fin_tx',fijos:'fin_fijos',metas:'fin_metas',days:'fin_days'};
-const COLS={fin_tx:['id','user_id','type','amount','cat','note','date','fijo','meta','source','created','pending','raw','origin'],fin_fijos:['id','user_id','name','amount','day','cat'],fin_metas:['id','user_id','name','target','e','created'],fin_days:['user_id','day','nospend'],fin_cfg:['user_id','name','income','cats','budgets','rules','rate_usd','rate_at','capture_hash']};
+const COLS={fin_tx:['id','user_id','type','amount','cat','note','date','fijo','meta','source','created','pending','raw','origin'],fin_fijos:['id','user_id','name','amount','day','cat'],fin_metas:['id','user_id','name','target','e','created'],fin_days:['user_id','day','nospend'],fin_cfg:['user_id','name','income','cats','budgets','rules','rate_usd','rate_at','capture_hash','capture_diag']};
 const PK={fin_tx:['id'],fin_fijos:['id'],fin_metas:['id'],fin_days:['user_id','day'],fin_cfg:['user_id']};
 let uidCur=null,sb=null,mcp=null,email='';
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -485,7 +485,7 @@ async function flush(){
 addEventListener('online',flush);
 function applyOutbox(){for(const op of outbox){
   const col=Object.keys(T).find(k=>T[k]===op.t);
-  if(op.t==='fin_cfg'){if(op.k==='up'){const r=op.row;st.cfg={name:r.name,income:r.income,cats:r.cats,budgets:r.budgets,rules:r.rules||{},rate_usd:r.rate_usd??null,rate_at:r.rate_at??null,capture_hash:r.capture_hash??null}}continue}
+  if(op.t==='fin_cfg'){if(op.k==='up'){const r=op.row;st.cfg={name:r.name,income:r.income,cats:r.cats,budgets:r.budgets,rules:r.rules||{},rate_usd:r.rate_usd??null,rate_at:r.rate_at??null,capture_hash:r.capture_hash??null,capture_diag:r.capture_diag??null}}continue}
   if(!col)continue;const key=op.k==='up'?(op.row.id??op.row.day):op.key;
   st[col]=st[col].filter(x=>x.id!==key);if(op.k==='up')st[col].push(fromRow[col](op.row))}}
 
@@ -496,12 +496,12 @@ function put(col,obj){
 }
 function del(col,id){st[ARR[col]]=st[ARR[col]].filter(x=>x.id!==id);render();saveCache();queue({k:'del',t:T[col],key:id})}
 // 1.2.2: lo que no venga en cfg se conserva (Ajustes borraba la llave de captura, las reglas y la tasa).
-function saveCfg(cfg){cfg={...(st.cfg||{}),...cfg};st.cfg=cfg;render();saveCache();queue({k:'up',t:'fin_cfg',row:{user_id:uidCur,name:cfg.name||'',income:cfg.income||0,cats:cfg.cats||[],budgets:cfg.budgets||{},rules:cfg.rules||{},rate_usd:cfg.rate_usd??null,rate_at:cfg.rate_at??null,capture_hash:cfg.capture_hash??null}})}
+function saveCfg(cfg){cfg={...(st.cfg||{}),...cfg};st.cfg=cfg;render();saveCache();queue({k:'up',t:'fin_cfg',row:{user_id:uidCur,name:cfg.name||'',income:cfg.income||0,cats:cfg.cats||[],budgets:cfg.budgets||{},rules:cfg.rules||{},rate_usd:cfg.rate_usd??null,rate_at:cfg.rate_at??null,capture_hash:cfg.capture_hash??null,capture_diag:cfg.capture_diag??null}})}
 function saveCache(){if(uidCur)LS.set('mp.cache.'+uidCur,{tx:st.tx,fijos:st.fijos,metas:st.metas,days:st.days,cfg:st.cfg})}
 async function reload(){
   try{const d=await API.load();
     st.tx=(d.tx||[]).map(fromRow.tx);st.fijos=(d.fijos||[]).map(fromRow.fijos);st.metas=(d.metas||[]).map(fromRow.metas);st.days=(d.days||[]).map(fromRow.days);
-    st.cfg=d.cfg?{name:d.cfg.name,income:Number(d.cfg.income),cats:d.cfg.cats,budgets:d.cfg.budgets,rules:d.cfg.rules||{},rate_usd:d.cfg.rate_usd==null?null:Number(d.cfg.rate_usd),rate_at:d.cfg.rate_at||null,capture_hash:d.cfg.capture_hash||null}:null;
+    st.cfg=d.cfg?{name:d.cfg.name,income:Number(d.cfg.income),cats:d.cfg.cats,budgets:d.cfg.budgets,rules:d.cfg.rules||{},rate_usd:d.cfg.rate_usd==null?null:Number(d.cfg.rate_usd),rate_at:d.cfg.rate_at||null,capture_hash:d.cfg.capture_hash||null,capture_diag:d.cfg.capture_diag||null}:null;
     applyOutbox();st.cfgRead=true;saveCache();
     if(!loaded){loaded=true;clearTimeout(timer)}ensureCapture();if(!outbox.length)status('');render();
     processCaptures();
@@ -541,6 +541,7 @@ function parseCap(c){
   else if((m=s.match(/\b(USDT|USDC|USD)\s?\$?\s?([0-9][0-9.,]*)/i))){raw=m[2];cur='USD'}
   else if((m=s.match(/(?:\$|\bCOP)\s?([0-9][0-9.,]*)/i))){raw=m[1]}
   else if((m=s.match(/([0-9][0-9.,]{3,})\s?(?:COP|pesos)\b/i))){raw=m[1]}
+  else if((m=s.match(/\b([0-9]{1,3}(?:[.,][0-9]{3})+)\b/))){raw=m[1]} // 1.2.3: "Recibiste 25.000" sin $
   let amount=raw?numOf(raw,cur):0;if(!isFinite(amount))amount=0;
   const inc=/(recibiste|te (envi|transfiri|consign|lleg|abon|pag)|abono (a tu|por|de)|n[oó]mina|consignaci|dep[oó]sito|reembolso|devoluci|recibido|received|ingreso a tu|te pagaron|llegaron)/i.test(s);
   const type=inc?'ingreso':'gasto';
@@ -615,7 +616,7 @@ function confirmTx(id,cat){const t=st.tx.find(x=>x.id===id);if(!t)return;const n
 /* Llave de este celular para que el servicio de Android suba los avisos sin la sesión. */
 // 1.2.1: la app no carga @capacitor/core, así que window.Capacitor (el puente nativo) no trae
 // registerPlugin y BankCapture quedaba en null. Se llama al plugin directo con nativePromise.
-const CAP_METHODS=['status','setConfig','clearConfig','flush','openListenerSettings','openAppInfo','requestNotify'];
+const CAP_METHODS=['status','setConfig','clearConfig','flush','openListenerSettings','openAppInfo','requestNotify','rebind'];
 const BankCapture=!IS_APK?null:window.Capacitor?.registerPlugin?window.Capacitor.registerPlugin('BankCapture')
   :window.Capacitor?.nativePromise?Object.fromEntries(CAP_METHODS.map(m=>[m,(o={})=>window.Capacitor.nativePromise('BankCapture',m,o)])):null;
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -632,9 +633,20 @@ async function ensureCapture(){
       await new Promise(r=>setTimeout(r,1500)); // que el hash llegue antes que el primer envío
     }
     await BankCapture.setConfig({secret,url:SB_URL,key:SB_KEY});
+    try{await BankCapture.rebind()}catch(e){} // 1.2.3: Samsung a veces suelta el lector de avisos
     BankCapture.flush().catch(()=>{});
+    reportDiag();
   }catch(e){console.warn('llave captura',e)}
   finally{capKeyBusy=false}
+}
+// 1.2.3: guarda en fin_cfg.capture_diag la versión y el estado del lector, para poder revisarlo desde el servidor.
+async function reportDiag(){
+  try{const s=await BankCapture.status();if(!s||!st.cfg)return;
+    const d={v:s.version||null,listener:!!s.listener,notify:!!s.notify,queued:s.queued||0,...(s.diag||{})};
+    const old=st.cfg.capture_diag||{};const{at,...prev}=old;
+    if(JSON.stringify(prev)===JSON.stringify(d)&&at&&Date.now()-Date.parse(at)<6*36e5)return;
+    saveCfg({...st.cfg,capture_diag:{...d,at:new Date().toISOString()}});
+  }catch(e){}
 }
 // 1.2.2: al tocar el aviso "¿Qué fue esto?" la app abre en Inicio, sube lo que esté en cola y muestra Por clasificar.
 async function openFromNotice(force){
@@ -995,7 +1007,9 @@ async function drawCap(){
     +(s.listener?'':`<button class="btn" id="capOn" style="width:100%;margin:4px 0 8px">Activar acceso a notificaciones</button>
       <div class="muted" style="margin:0 2px 8px;line-height:1.4">Si Android dice <b>"Ajuste restringido"</b> o el interruptor sale gris: toca <b>Abrir información de la app</b>, luego los tres puntos ⋮ arriba a la derecha → <b>Permitir ajustes restringidos</b>, y vuelve a activarlo.</div>
       <button class="btn2" id="capInfo" style="width:100%;margin:0 0 8px">Abrir información de la app</button>`)
-    +(s.notify?'':`<button class="btn2" id="capNotif" style="width:100%;margin:4px 0 8px">Permitir que te pregunte con una notificación</button>`);
+    +(s.notify?'':`<button class="btn2" id="capNotif" style="width:100%;margin:4px 0 8px">Permitir que te pregunte con una notificación</button>`)
+    +(s.listener?`<div class="muted" style="margin:0 2px 8px;line-height:1.4">${s.diag?.seen_at?'Último aviso de banco leído: '+esc(s.diag.seen_app||'')+' · '+esc(new Date(s.diag.seen_at).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))+'.':'Todavía no ha leído ningún aviso de tus bancos.'} Para que Android no lo apague, en <b>Abrir información de la app</b> → <b>Batería</b> elige <b>Sin restricciones</b>.</div>
+      <button class="btn2" id="capInfo" style="width:100%;margin:0 0 8px">Abrir información de la app</button>`:'');
   const on=$('#capOn');if(on)on.onclick=()=>BankCapture.openListenerSettings();
   const inf=$('#capInfo');if(inf)inf.onclick=()=>BankCapture.openAppInfo();
   const nt=$('#capNotif');if(nt)nt.onclick=async()=>{await BankCapture.requestNotify();setTimeout(drawCap,1500)};

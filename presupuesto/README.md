@@ -8,6 +8,13 @@ Presupuesto personal de Sebas con la misma cuenta de MRitmo (Supabase, proyecto 
 - **Dentro de Claude:** el mismo `index.html` publicado como artifact; detecta `window.claude` y usa el conector de Supabase (`execute_sql`).
 - **Datos:** tablas `fin_cfg`, `fin_tx`, `fin_fijos`, `fin_metas`, `fin_days` con RLS por `user_id` (`supabase/migrations/20261213000000_presupuesto_1_tablas.sql`). Lo que registra Claude desde un chat lleva `source = 'claude'`.
 
+## 1.2.3 · Que el lector no se pierda avisos (16 dic 2026)
+
+- El lector ahora acepta valores sin `$` (Nequi y Bre-B escriben "Recibiste 25.000"), la palabra "recarga" (TuLlave) y las apps de Davivienda y Daviplata.
+- Si Android suelta el lector de avisos (pasa en Samsung), pide reconectarlo, y la app lo vuelve a pedir cada vez que abre.
+- Ajustes muestra el último aviso de banco leído y cómo dejar la batería en "Sin restricciones".
+- La app guarda en `fin_cfg.capture_diag` la versión instalada y el estado del lector (sin texto de avisos), para revisarlo desde el servidor (migración `20261216000100`).
+
 ## 1.2.2 · Los avisos sí llegan y el aviso abre Por clasificar (15 dic 2026)
 
 - Guardar en Ajustes mandaba la configuración sin `capture_hash` (ni reglas ni tasa) y borraba la llave del celular en el servidor. Desde ahí `fin_capture_add` respondía 0 y el APK daba los avisos por subidos y los borraba. Ahora `saveCfg` conserva lo que no cambia y la app vuelve a subir la huella de la llave en cada recarga si falta.

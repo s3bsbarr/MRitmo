@@ -4,6 +4,7 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -39,13 +40,32 @@ public class BankListener extends NotificationListenerService {
     static final String CHANNEL = "mp_captura";
 
     /** Apps de bancos por nombre de paquete (contiene). */
-    private static final String[] BANKS = {"bancodebogota", "nequi", "binance", "bancolombia", "todo1"};
+    private static final String[] BANKS = {"bancodebogota", "nequi", "binance", "bancolombia", "todo1", "davivienda", "daviplata"};
     /** Apps de mensajes: solo cuentan si el SMS menciona un banco. */
     private static final String[] SMS = {"com.samsung.android.messaging", "com.google.android.apps.messaging", "com.android.mms"};
     private static final Pattern SMS_BANK = Pattern.compile("(?i)(banco ?de ?bogot|bdb|bancolombia|nequi|binance)");
-    private static final Pattern MONEY = Pattern.compile("(?i)(\\$\\s?[0-9]|\\bcop\\s?[0-9]|[0-9][0-9.,]*\\s?(usdt|usdc|usd|cop)\\b|\\b(usdt|usdc|usd)\\s?[0-9])");
-    private static final Pattern AMOUNT = Pattern.compile("(?i)(\\$\\s?[0-9][0-9.,]*|[0-9][0-9.,]*\\s?(usdt|usdc|usd)\\b)");
-    private static final Pattern WORDS = Pattern.compile("(?i)(compr|pag|retir|transf|envi|recib|abono|consign|d[eé]bito|cargo|cobro|dep[oó]sit|avance|movimiento|payment|paid|received|sent)");
+    private static final Pattern MONEY = Pattern.compile("(?i)(\\$\\s?[0-9]|\\bcop\\s?[0-9]|[0-9][0-9.,]*\\s?(usdt|usdc|usd|cop)\\b|\\b(usdt|usdc|usd)\\s?[0-9]|\\b[0-9]{1,3}([.,][0-9]{3})+\\b)");
+    private static final Pattern AMOUNT = Pattern.compile("(?i)(\\$\\s?[0-9][0-9.,]*|[0-9][0-9.,]*\\s?(usdt|usdc|usd)\\b|\\b[0-9]{1,3}([.,][0-9]{3})+\\b)");
+    private static final Pattern WORDS = Pattern.compile("(?i)(compr|pag|retir|transf|envi|recib|abono|consign|d[eé]bito|cargo|cobro|dep[oó]sit|avance|movimiento|recarg|lleg|bre-?b|payment|paid|received|sent)");
+
+    /** 1.2.3: deja rastro de si Android tiene el lector conectado (Samsung a veces lo apaga). */
+    @Override
+    public void onListenerConnected() {
+        diag(this, "connected_at", iso(System.currentTimeMillis()));
+    }
+
+    @Override
+    public void onListenerDisconnected() {
+        diag(this, "disconnected_at", iso(System.currentTimeMillis()));
+        try {
+            requestRebind(new ComponentName(this, BankListener.class));
+        } catch (Throwable ignored) {
+        }
+    }
+
+    static void diag(Context ctx, String k, String v) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("diag_" + k, v).apply();
+    }
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
@@ -79,13 +99,17 @@ public class BankListener extends NotificationListenerService {
         String all = (title + " " + text).trim();
         if (all.isEmpty()) return;
         if (sms && !SMS_BANK.matcher(all).find()) return;
-        if (!MONEY.matcher(all).find() || !WORDS.matcher(all).find()) return;
+        // 1.2.3: qué fue lo último que llegó de un banco y qué pasó con eso (sin guardar el texto).
+        diag(this, "seen_at", iso(sbn.getPostTime()));
+        diag(this, "seen_app", appName(lower, sms));
+        if (!MONEY.matcher(all).find()) { diag(this, "skip", "sin_valor"); return; }
+        if (!WORDS.matcher(all).find()) { diag(this, "skip", "sin_palabra"); return; }
 
         // Los bancos a veces repiten la misma notificación al actualizarla.
         String key = sha1(pkg + "|" + all);
         SharedPreferences p = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String seen = p.getString("seen", "");
-        if (seen.contains(key)) return;
+        if (seen.contains(key)) { diag(this, "skip", "repetido"); return; }
         String nextSeen = key + "," + seen;
         if (nextSeen.length() > 41 * 300) nextSeen = nextSeen.substring(0, 41 * 300);
 
@@ -109,6 +133,7 @@ public class BankListener extends NotificationListenerService {
             }
             p.edit().putString("queue", q.toString()).putString("seen", nextSeen).apply();
         }
+        diag(this, "skip", "guardado");
         ask(app, all);
         flushAsync(this);
     }
@@ -195,6 +220,8 @@ public class BankListener extends NotificationListenerService {
                     }
                 }
                 c.disconnect();
+                diag(ctx, "reply", code + ":" + (reply.length() > 12 ? reply.substring(0, 12) : reply));
+                diag(ctx, "reply_at", iso(System.currentTimeMillis()));
                 if (code < 200 || code >= 300) break;
                 // 1.2.2: -1 = el servidor no reconoce la llave de este celular. Los avisos se quedan en cola
                 // hasta que la app vuelva a subir la llave (antes se perdían).
@@ -217,6 +244,8 @@ public class BankListener extends NotificationListenerService {
         if (lower.contains("nequi")) return "Nequi";
         if (lower.contains("binance")) return "Binance";
         if (lower.contains("bancolombia") || lower.contains("todo1")) return "Bancolombia";
+        if (lower.contains("daviplata")) return "Daviplata";
+        if (lower.contains("davivienda")) return "Davivienda";
         return "Banco";
     }
 
@@ -224,7 +253,7 @@ public class BankListener extends NotificationListenerService {
         return cs == null ? "" : cs.toString().replaceAll("\\s+", " ").trim();
     }
 
-    private static String iso(long ms) {
+    static String iso(long ms) {
         SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
         f.setTimeZone(TimeZone.getTimeZone("UTC"));
         return f.format(new Date(ms > 0 ? ms : System.currentTimeMillis()));
