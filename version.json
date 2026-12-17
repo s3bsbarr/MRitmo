@@ -1,0 +1,13 @@
+{
+  "version": "1.13",
+  "bytes": 39060194,
+  "published": "2026-12-13T18:51:07Z",
+  "sha256": "bd90ba0c4952de08ef85899019877c6241291040fcf2f1a5c398780e670c2454",
+  "title": "Cambia tu correo o tu contraseña.",
+  "notes": [
+    "En Configuración → Cuenta ahora puedes cambiar tu contraseña sin saber la actual: te enviamos un código a tu correo y eliges una nueva.",
+    "También puedes cambiar tu correo: te llega un código al correo actual y otro al nuevo, y el cambio se hace cuando confirmas los dos."
+  ],
+  "url": "https://mritmo.com/descargar",
+  "news": "https://mritmo.com/novedades/#v1-13"
+}
