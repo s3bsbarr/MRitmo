@@ -17,5 +17,5 @@
     "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^9.2.0"
   },
-  "appVersion": "1.2.3"
+  "appVersion": "1.2.4"
 }

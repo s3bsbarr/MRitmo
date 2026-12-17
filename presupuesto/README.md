@@ -8,6 +8,12 @@ Presupuesto personal de Sebas con la misma cuenta de MRitmo (Supabase, proyecto 
 - **Dentro de Claude:** el mismo `index.html` publicado como artifact; detecta `window.claude` y usa el conector de Supabase (`execute_sql`).
 - **Datos:** tablas `fin_cfg`, `fin_tx`, `fin_fijos`, `fin_metas`, `fin_days` con RLS por `user_id` (`supabase/migrations/20261213000000_presupuesto_1_tablas.sql`). Lo que registra Claude desde un chat lleva `source = 'claude'`.
 
+## 1.2.4 · Google Pay y rastro desde el celular (17 dic 2026)
+
+- El lector también lee los avisos de Google Pay (Google Wallet, y Google Play services cuando el aviso nombra una tarjeta). Si el banco y Google Pay avisan el mismo pago, el segundo queda como duplicado. El comercio sale del título del aviso.
+- Acepta valores sin `$` ni puntos cuando van después de "monto", "valor" o "por" (Banco de Bogotá escribe "Monto: 10000").
+- El lector sube su rastro solo con `fin_capture_diag` (migración `20261217000100`), sin esperar a que abras la app: último aviso leído, por qué se descartó y, si otra app avisó algo con plata, solo el nombre de esa app (nunca el texto).
+
 ## 1.2.3 · Que el lector no se pierda avisos (16 dic 2026)
 
 - El lector ahora acepta valores sin `$` (Nequi y Bre-B escriben "Recibiste 25.000"), la palabra "recarga" (TuLlave) y las apps de Davivienda y Daviplata.

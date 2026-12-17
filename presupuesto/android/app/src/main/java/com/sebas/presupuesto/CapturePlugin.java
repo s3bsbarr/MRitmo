@@ -55,7 +55,7 @@ public class CapturePlugin extends Plugin {
         } catch (Exception ignored) {
         }
         JSObject d = new JSObject();
-        for (String k : new String[]{"connected_at", "disconnected_at", "seen_at", "seen_app", "skip", "reply", "reply_at"}) {
+        for (String k : BankListener.DIAG_KEYS) {
             String v = prefs().getString("diag_" + k, null);
             if (v != null) d.put(k, v);
         }

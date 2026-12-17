@@ -43,20 +43,27 @@ public class BankListener extends NotificationListenerService {
     private static final String[] BANKS = {"bancodebogota", "nequi", "binance", "bancolombia", "todo1", "davivienda", "daviplata"};
     /** Apps de mensajes: solo cuentan si el SMS menciona un banco. */
     private static final String[] SMS = {"com.samsung.android.messaging", "com.google.android.apps.messaging", "com.android.mms"};
+    /** 1.2.4: Google Wallet / Google Pay avisa cada pago con tarjeta. Basta con que traiga un valor. */
+    private static final String WALLET = "com.google.android.apps.walletnfcrel";
+    /** En algunos celulares el aviso de pago con el celular lo pone Google Play services: solo si nombra una tarjeta. */
+    private static final String GMS = "com.google.android.gms";
+    private static final Pattern CARD = Pattern.compile("(?i)(visa|mastercard|master card|amex|tarjeta|card|d[eé]bito|cr[eé]dito|••|\\*{2,})");
     private static final Pattern SMS_BANK = Pattern.compile("(?i)(banco ?de ?bogot|bdb|bancolombia|nequi|binance)");
-    private static final Pattern MONEY = Pattern.compile("(?i)(\\$\\s?[0-9]|\\bcop\\s?[0-9]|[0-9][0-9.,]*\\s?(usdt|usdc|usd|cop)\\b|\\b(usdt|usdc|usd)\\s?[0-9]|\\b[0-9]{1,3}([.,][0-9]{3})+\\b)");
-    private static final Pattern AMOUNT = Pattern.compile("(?i)(\\$\\s?[0-9][0-9.,]*|[0-9][0-9.,]*\\s?(usdt|usdc|usd)\\b|\\b[0-9]{1,3}([.,][0-9]{3})+\\b)");
+    private static final Pattern MONEY = Pattern.compile("(?i)(\\$\\s?[0-9]|\\bcop\\s?[0-9]|[0-9][0-9.,]*\\s?(usdt|usdc|usd|cop)\\b|\\b(usdt|usdc|usd)\\s?[0-9]|\\b[0-9]{1,3}([.,][0-9]{3})+\\b|\\b(monto|valor|por)\\s*:?\\s*[0-9]{4,9}\\b)");
+    private static final Pattern AMOUNT = Pattern.compile("(?i)(\\$\\s?[0-9][0-9.,]*|[0-9][0-9.,]*\\s?(usdt|usdc|usd)\\b|\\b[0-9]{1,3}([.,][0-9]{3})+\\b|(?<=monto|valor|por)\\s*:?\\s*[0-9]{4,9}\\b)");
     private static final Pattern WORDS = Pattern.compile("(?i)(compr|pag|retir|transf|envi|recib|abono|consign|d[eé]bito|cargo|cobro|dep[oó]sit|avance|movimiento|recarg|lleg|bre-?b|payment|paid|received|sent)");
 
     /** 1.2.3: deja rastro de si Android tiene el lector conectado (Samsung a veces lo apaga). */
     @Override
     public void onListenerConnected() {
         diag(this, "connected_at", iso(System.currentTimeMillis()));
+        pushDiagAsync(this);
     }
 
     @Override
     public void onListenerDisconnected() {
         diag(this, "disconnected_at", iso(System.currentTimeMillis()));
+        pushDiagAsync(this);
         try {
             requestRebind(new ComponentName(this, BankListener.class));
         } catch (Throwable ignored) {
@@ -84,7 +91,12 @@ public class BankListener extends NotificationListenerService {
         for (String b : BANKS) if (lower.contains(b)) { bank = true; break; }
         boolean sms = false;
         for (String s : SMS) if (lower.equals(s)) { sms = true; break; }
-        if (!bank && !sms) return;
+        boolean wallet = lower.equals(WALLET);
+        boolean gms = lower.equals(GMS);
+        if (!bank && !sms && !wallet && !gms) {
+            otherMoney(sbn, lower);
+            return;
+        }
 
         Notification n = sbn.getNotification();
         if (n == null) return;
@@ -99,17 +111,20 @@ public class BankListener extends NotificationListenerService {
         String all = (title + " " + text).trim();
         if (all.isEmpty()) return;
         if (sms && !SMS_BANK.matcher(all).find()) return;
+        // Google Play services pone muchos avisos que no son pagos: solo cuenta si trae valor y tarjeta.
+        if (gms && !(MONEY.matcher(all).find() && CARD.matcher(all).find())) return;
         // 1.2.3: qué fue lo último que llegó de un banco y qué pasó con eso (sin guardar el texto).
         diag(this, "seen_at", iso(sbn.getPostTime()));
         diag(this, "seen_app", appName(lower, sms));
-        if (!MONEY.matcher(all).find()) { diag(this, "skip", "sin_valor"); return; }
-        if (!WORDS.matcher(all).find()) { diag(this, "skip", "sin_palabra"); return; }
+        if (!MONEY.matcher(all).find()) { diag(this, "skip", "sin_valor"); pushDiagAsync(this); return; }
+        // El aviso de Google Pay es "Comercio · $12.000 con Visa ••1234": no trae palabra de pago, pero siempre es un pago.
+        if (!wallet && !gms && !WORDS.matcher(all).find()) { diag(this, "skip", "sin_palabra"); pushDiagAsync(this); return; }
 
         // Los bancos a veces repiten la misma notificación al actualizarla.
         String key = sha1(pkg + "|" + all);
         SharedPreferences p = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String seen = p.getString("seen", "");
-        if (seen.contains(key)) { diag(this, "skip", "repetido"); return; }
+        if (seen.contains(key)) { diag(this, "skip", "repetido"); pushDiagAsync(this); return; }
         String nextSeen = key + "," + seen;
         if (nextSeen.length() > 41 * 300) nextSeen = nextSeen.substring(0, 41 * 300);
 
@@ -138,6 +153,78 @@ public class BankListener extends NotificationListenerService {
         flushAsync(this);
     }
 
+    /**
+     * 1.2.4: si una app que no está en la lista avisa algo con plata y palabra de pago, se anota solo
+     * el nombre del paquete (nunca el texto). Así se ve si el banco avisa desde otra app.
+     */
+    private void otherMoney(StatusBarNotification sbn, String lower) {
+        if (lower.startsWith("com.android.") || lower.equals("android")) return;
+        Notification n = sbn.getNotification();
+        if (n == null || n.extras == null) return;
+        String all = (str(n.extras.getCharSequence(Notification.EXTRA_TITLE)) + " "
+                + str(n.extras.getCharSequence(Notification.EXTRA_TEXT))).trim();
+        if (all.isEmpty() || !MONEY.matcher(all).find() || !WORDS.matcher(all).find()) return;
+        diag(this, "other_pkg", lower.length() > 80 ? lower.substring(0, 80) : lower);
+        diag(this, "other_at", iso(sbn.getPostTime()));
+        pushDiagAsync(this);
+    }
+
+    static final String[] DIAG_KEYS = {"connected_at", "disconnected_at", "seen_at", "seen_app", "skip", "reply", "reply_at", "other_pkg", "other_at"};
+    private static long lastPush = 0;
+
+    /**
+     * 1.2.4: el propio lector sube su rastro (fin_capture_diag) sin esperar a que abras la app.
+     * Como mucho una vez cada 20 segundos.
+     */
+    static void pushDiagAsync(Context ctx) {
+        final Context app = ctx.getApplicationContext();
+        long now = System.currentTimeMillis();
+        synchronized (BankListener.class) {
+            if (now - lastPush < 20000) return;
+            lastPush = now;
+        }
+        new Thread(() -> pushDiag(app)).start();
+    }
+
+    static void pushDiag(Context ctx) {
+        try {
+            SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            String secret = p.getString("secret", "");
+            String url = p.getString("url", "");
+            String key = p.getString("key", "");
+            if (secret.isEmpty() || url.isEmpty() || key.isEmpty()) return;
+            JSONObject d = new JSONObject();
+            for (String k : DIAG_KEYS) {
+                String v = p.getString("diag_" + k, null);
+                if (v != null) d.put(k, v);
+            }
+            try {
+                d.put("v", ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName);
+            } catch (Exception ignored) {
+            }
+            d.put("queued", new JSONArray(p.getString("queue", "[]")).length());
+            d.put("native_at", iso(System.currentTimeMillis()));
+            JSONObject body = new JSONObject();
+            body.put("p_secret", secret);
+            body.put("p_diag", d);
+            HttpURLConnection c = (HttpURLConnection) new URL(url + "/rest/v1/rpc/fin_capture_diag").openConnection();
+            c.setRequestMethod("POST");
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(15000);
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "application/json");
+            c.setRequestProperty("apikey", key);
+            c.setRequestProperty("Authorization", "Bearer " + key);
+            try (OutputStream os = c.getOutputStream()) {
+                os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+            }
+            c.getResponseCode();
+            c.disconnect();
+        } catch (Throwable ignored) {
+            // Sin red: se sube con el próximo aviso.
+        }
+    }
+
     /** "¿Qué fue esto?": abre MPresupuesto para clasificarlo. */
     private void ask(String app, String all) {
         try {
@@ -149,7 +236,7 @@ public class BankListener extends NotificationListenerService {
                 nm.createNotificationChannel(ch);
             }
             Matcher m = AMOUNT.matcher(all);
-            String amount = m.find() ? m.group(1).trim() : "";
+            String amount = m.find() ? m.group(1).replaceAll("^[:\\s]+", "").trim() : "";
             Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
             if (open == null) return;
             open.putExtra("from", "captura");
@@ -222,6 +309,7 @@ public class BankListener extends NotificationListenerService {
                 c.disconnect();
                 diag(ctx, "reply", code + ":" + (reply.length() > 12 ? reply.substring(0, 12) : reply));
                 diag(ctx, "reply_at", iso(System.currentTimeMillis()));
+                pushDiagAsync(ctx);
                 if (code < 200 || code >= 300) break;
                 // 1.2.2: -1 = el servidor no reconoce la llave de este celular. Los avisos se quedan en cola
                 // hasta que la app vuelva a subir la llave (antes se perdían).
@@ -240,6 +328,7 @@ public class BankListener extends NotificationListenerService {
 
     private static String appName(String lower, boolean sms) {
         if (sms) return "SMS";
+        if (lower.equals(WALLET) || lower.equals(GMS)) return "Google Pay";
         if (lower.contains("bancodebogota")) return "Banco de Bogotá";
         if (lower.contains("nequi")) return "Nequi";
         if (lower.contains("binance")) return "Binance";
