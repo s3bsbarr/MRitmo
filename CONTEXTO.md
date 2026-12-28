@@ -1,6 +1,6 @@
 # MRitmo — contexto del proyecto
 
-> Documento vivo. Se actualiza con cada versión. Última versión descrita: **1.13** (13 dic 2026).
+> Documento vivo. Se actualiza con cada versión. Última versión descrita: **1.14** (28 dic 2026).
 > Repositorio: github.com/s3bsbarr/MRitmo · Descargas: pestaña Releases (v1.2, v1.3, v1.4…).
 
 ## 1. Qué es MRitmo
@@ -315,3 +315,10 @@ Notas para quien construye:
 - **Servidor (`server.mjs`, flujo "Servidor (Supabase)"):** `mailer_secure_email_change_enabled: true` (dos códigos) y `security_update_password_require_reauthentication: true` (con una sesión de más de 24 h, cambiar la contraseña exige el código). Con una sesión de menos de 24 h, Supabase no revisa el código.
 - **Mensajes:** "Ese código ya no sirve. Pide uno nuevo." (nonce), "Ese ya es tu correo…", "Ese correo ya lo usa otra cuenta de MRitmo."
 - **Ojo (Supabase):** si algún día se activa `mailer_autoconfirm`, Supabase se salta la doble confirmación del cambio de correo.
+
+## 1.14 · Lo de hoy para Inmerso (28 dic 2026)
+
+- **Qué es:** Inmerso (`com.sebas.inmerso`, repo privado `s3bsbarr/Inmerso`) es la pantalla de inicio de Sebas. Muestra la siguiente tarea en Inicio y en la pausa antes de Instagram o TikTok, y "Primero el cuerpo" deja cerradas esas apps hasta que el ejercicio de hoy esté marcado en MRitmo.
+- **Cómo:** `TodayProvider.kt` en `modules/ritmo-live`, un ContentProvider de solo lectura (`com.sebas.ritmo.today`). Devuelve lo de hoy: `kind` (task/habit), `title`, `minutes`, `at` (epoch ms) y `done`. Los hábitos compartidos no van.
+- **Privacidad:** cada lectura comprueba el paquete **y la firma** de Inmerso (SHA-256 en `READER_KEY`); cualquier otra app recibe `SecurityException`. Si algún día cambia la llave de Inmerso, hay que cambiar esa huella. Nada sale del teléfono.
+- **De dónde lee:** directo de la base de AsyncStorage (`RKStorage`, tabla `catalystLocalStorage`), sin copia aparte. Si se actualiza AsyncStorage o se activa `AsyncStorage_useNextStorage`, revisar esos nombres.

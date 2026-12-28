@@ -1,4 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <!-- Lets Android 16+ promote the focus timer to a Live Update (status chip, Now Bar). Normal permission. -->
   <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+  <!-- 1.14: to check the signature of the only app that may read today's tasks. -->
+  <queries>
+    <package android:name="com.sebas.inmerso" />
+  </queries>
+  <application>
+    <!-- 1.14: today's tasks for Inmerso. Exported, but it checks package and signature on every read. -->
+    <provider
+        android:name="expo.modules.ritmolive.TodayProvider"
+        android:authorities="${applicationId}.today"
+        android:exported="true" />
+  </application>
 </manifest>
